@@ -1,0 +1,726 @@
+{
+  "run_pipeline.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\run_pipeline.py",
+    "module_folder": "01_pipeline_va_config",
+    "total_lines": 164,
+    "size": 7905,
+    "mtime": 1795361229.646902,
+    "split_mode": "single_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "require_files",
+        "lineno": 27,
+        "end_lineno": 31
+      },
+      {
+        "type": "function",
+        "name": "run_step",
+        "lineno": 34,
+        "end_lineno": 49
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 52,
+        "end_lineno": 160
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 163,
+        "end_lineno": 164
+      }
+    ]
+  },
+  "download.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\download.py",
+    "module_folder": "02_download",
+    "total_lines": 116,
+    "size": 4448,
+    "mtime": 1795357587.01748,
+    "split_mode": "single_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "load_config",
+        "lineno": 19,
+        "end_lineno": 33
+      },
+      {
+        "type": "function",
+        "name": "snapshot_url",
+        "lineno": 35,
+        "end_lineno": 37
+      },
+      {
+        "type": "function",
+        "name": "is_valid_gz",
+        "lineno": 40,
+        "end_lineno": 47
+      },
+      {
+        "type": "function",
+        "name": "download_files",
+        "lineno": 50,
+        "end_lineno": 67
+      },
+      {
+        "type": "function",
+        "name": "download_snapshots",
+        "lineno": 69,
+        "end_lineno": 93
+      },
+      {
+        "type": "function",
+        "name": "parse_arg",
+        "lineno": 95,
+        "end_lineno": 100
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 102,
+        "end_lineno": 106
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 108,
+        "end_lineno": 113
+      }
+    ]
+  },
+  "qa.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\qa.py",
+    "module_folder": "03_qa",
+    "total_lines": 700,
+    "size": 34988,
+    "mtime": 1795357587.02153,
+    "split_mode": "multi_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "load_config",
+        "lineno": 53,
+        "end_lineno": 92
+      },
+      {
+        "type": "function",
+        "name": "blank",
+        "lineno": 94,
+        "end_lineno": 95
+      },
+      {
+        "type": "function",
+        "name": "number",
+        "lineno": 97,
+        "end_lineno": 98
+      },
+      {
+        "type": "function",
+        "name": "parse_price_value",
+        "lineno": 100,
+        "end_lineno": 140
+      },
+      {
+        "type": "function",
+        "name": "price",
+        "lineno": 142,
+        "end_lineno": 143
+      },
+      {
+        "type": "function",
+        "name": "_date",
+        "lineno": 145,
+        "end_lineno": 146
+      },
+      {
+        "type": "function",
+        "name": "require",
+        "lineno": 148,
+        "end_lineno": 151
+      },
+      {
+        "type": "function",
+        "name": "outlier",
+        "lineno": 153,
+        "end_lineno": 158
+      },
+      {
+        "type": "function",
+        "name": "id_key",
+        "lineno": 160,
+        "end_lineno": 163
+      },
+      {
+        "type": "function",
+        "name": "standardize",
+        "lineno": 165,
+        "end_lineno": 168
+      },
+      {
+        "type": "function",
+        "name": "clean_comment",
+        "lineno": 170,
+        "end_lineno": 178
+      },
+      {
+        "type": "function",
+        "name": "check_price",
+        "lineno": 181,
+        "end_lineno": 191
+      },
+      {
+        "type": "function",
+        "name": "check_nights",
+        "lineno": 193,
+        "end_lineno": 202
+      },
+      {
+        "type": "function",
+        "name": "check_rating",
+        "lineno": 204,
+        "end_lineno": 215
+      },
+      {
+        "type": "function",
+        "name": "check_availability",
+        "lineno": 217,
+        "end_lineno": 224
+      },
+      {
+        "type": "function",
+        "name": "check_duplicate",
+        "lineno": 226,
+        "end_lineno": 231
+      },
+      {
+        "type": "function",
+        "name": "check_listings",
+        "lineno": 234,
+        "end_lineno": 252
+      },
+      {
+        "type": "function",
+        "name": "check_calendar",
+        "lineno": 254,
+        "end_lineno": 276
+      },
+      {
+        "type": "function",
+        "name": "check_review",
+        "lineno": 279,
+        "end_lineno": 292
+      },
+      {
+        "type": "function",
+        "name": "check_cross_snapshots",
+        "lineno": 295,
+        "end_lineno": 330
+      },
+      {
+        "type": "function",
+        "name": "apply_qa_policy",
+        "lineno": 332,
+        "end_lineno": 359
+      },
+      {
+        "type": "function",
+        "name": "kpis",
+        "lineno": 362,
+        "end_lineno": 376
+      },
+      {
+        "type": "function",
+        "name": "summarize_flags",
+        "lineno": 378,
+        "end_lineno": 389
+      },
+      {
+        "type": "function",
+        "name": "run_qa",
+        "lineno": 392,
+        "end_lineno": 490
+      },
+      {
+        "type": "function",
+        "name": "parse_arg",
+        "lineno": 492,
+        "end_lineno": 495
+      },
+      {
+        "type": "function",
+        "name": "resolve_assignment_file",
+        "lineno": 497,
+        "end_lineno": 529
+      },
+      {
+        "type": "function",
+        "name": "resolve_assignment_files",
+        "lineno": 532,
+        "end_lineno": 538
+      },
+      {
+        "type": "function",
+        "name": "load_assignment_listings",
+        "lineno": 541,
+        "end_lineno": 572
+      },
+      {
+        "type": "function",
+        "name": "load_assignment_reviews",
+        "lineno": 575,
+        "end_lineno": 606
+      },
+      {
+        "type": "function",
+        "name": "load_assignment_areas",
+        "lineno": 609,
+        "end_lineno": 638
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 641,
+        "end_lineno": 694
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 696,
+        "end_lineno": 700
+      }
+    ]
+  },
+  "baseline.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\baseline.py",
+    "module_folder": "04_baseline",
+    "total_lines": 154,
+    "size": 7213,
+    "mtime": 1795353736.196509,
+    "split_mode": "single_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "resolve_assignment_files",
+        "lineno": 24,
+        "end_lineno": 54
+      },
+      {
+        "type": "function",
+        "name": "predict",
+        "lineno": 57,
+        "end_lineno": 70
+      },
+      {
+        "type": "function",
+        "name": "extract_aspects",
+        "lineno": 73,
+        "end_lineno": 84
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 87,
+        "end_lineno": 150
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 153,
+        "end_lineno": 154
+      }
+    ]
+  },
+  "llm.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\llm.py",
+    "module_folder": "05_llm",
+    "total_lines": 209,
+    "size": 9816,
+    "mtime": 1795353736.2060056,
+    "split_mode": "single_doc",
+    "items": [
+      {
+        "type": "class",
+        "name": "ReviewInfo",
+        "lineno": 25,
+        "end_lineno": 30,
+        "methods": []
+      },
+      {
+        "type": "function",
+        "name": "get_review_info_schema",
+        "lineno": 33,
+        "end_lineno": 43
+      },
+      {
+        "type": "class",
+        "name": "HetHanMuc",
+        "lineno": 57,
+        "end_lineno": 58,
+        "methods": []
+      },
+      {
+        "type": "function",
+        "name": "goi_llm",
+        "lineno": 61,
+        "end_lineno": 73
+      },
+      {
+        "type": "function",
+        "name": "doc_cache",
+        "lineno": 76,
+        "end_lineno": 83
+      },
+      {
+        "type": "function",
+        "name": "trich_xuat",
+        "lineno": 86,
+        "end_lineno": 112
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 115,
+        "end_lineno": 205
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 208,
+        "end_lineno": 209
+      }
+    ]
+  },
+  "evaluate.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\evaluate.py",
+    "module_folder": "06_evaluate",
+    "total_lines": 315,
+    "size": 13690,
+    "mtime": 1795353736.1991725,
+    "split_mode": "multi_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "parse_aspects",
+        "lineno": 39,
+        "end_lineno": 45
+      },
+      {
+        "type": "function",
+        "name": "read_csv_safe",
+        "lineno": 48,
+        "end_lineno": 54
+      },
+      {
+        "type": "function",
+        "name": "load_and_merge_data",
+        "lineno": 57,
+        "end_lineno": 67
+      },
+      {
+        "type": "function",
+        "name": "compute_sentiment_metrics",
+        "lineno": 70,
+        "end_lineno": 114
+      },
+      {
+        "type": "function",
+        "name": "compute_aspect_metrics",
+        "lineno": 117,
+        "end_lineno": 165
+      },
+      {
+        "type": "function",
+        "name": "format_sentiment_report",
+        "lineno": 168,
+        "end_lineno": 190
+      },
+      {
+        "type": "function",
+        "name": "format_aspect_report",
+        "lineno": 193,
+        "end_lineno": 204
+      },
+      {
+        "type": "function",
+        "name": "run_evaluation",
+        "lineno": 207,
+        "end_lineno": 276
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 279,
+        "end_lineno": 311
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 314,
+        "end_lineno": 315
+      }
+    ]
+  },
+  "kpi.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\kpi.py",
+    "module_folder": "07_kpi",
+    "total_lines": 811,
+    "size": 35919,
+    "mtime": 1795353736.2013645,
+    "split_mode": "multi_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "load_config",
+        "lineno": 44,
+        "end_lineno": 58
+      },
+      {
+        "type": "function",
+        "name": "parse_price_value",
+        "lineno": 61,
+        "end_lineno": 101
+      },
+      {
+        "type": "function",
+        "name": "parse_numeric_price",
+        "lineno": 104,
+        "end_lineno": 106
+      },
+      {
+        "type": "function",
+        "name": "load_processed_listings",
+        "lineno": 109,
+        "end_lineno": 135
+      },
+      {
+        "type": "function",
+        "name": "load_processed_calendar",
+        "lineno": 138,
+        "end_lineno": 165
+      },
+      {
+        "type": "function",
+        "name": "load_llm_cache",
+        "lineno": 168,
+        "end_lineno": 303
+      },
+      {
+        "type": "function",
+        "name": "compute_listing_kpis",
+        "lineno": 306,
+        "end_lineno": 406
+      },
+      {
+        "type": "function",
+        "name": "compute_calendar_kpis_fast",
+        "lineno": 409,
+        "end_lineno": 445
+      },
+      {
+        "type": "function",
+        "name": "compute_llm_kpis",
+        "lineno": 448,
+        "end_lineno": 498
+      },
+      {
+        "type": "function",
+        "name": "generate_aspect_rows",
+        "lineno": 501,
+        "end_lineno": 532
+      },
+      {
+        "type": "function",
+        "name": "generate_monthly_trend_rows",
+        "lineno": 535,
+        "end_lineno": 568
+      },
+      {
+        "type": "function",
+        "name": "run_kpi_pipeline",
+        "lineno": 571,
+        "end_lineno": 772
+      },
+      {
+        "type": "function",
+        "name": "print_summary_report",
+        "lineno": 775,
+        "end_lineno": 797
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 800,
+        "end_lineno": 811
+      }
+    ]
+  },
+  "viz.py": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\src\\viz.py",
+    "module_folder": "08_viz",
+    "total_lines": 695,
+    "size": 42828,
+    "mtime": 1795353736.2138557,
+    "split_mode": "multi_doc",
+    "items": [
+      {
+        "type": "function",
+        "name": "comparison_title",
+        "lineno": 71,
+        "end_lineno": 84
+      },
+      {
+        "type": "function",
+        "name": "rate_bars",
+        "lineno": 87,
+        "end_lineno": 119
+      },
+      {
+        "type": "function",
+        "name": "load_data",
+        "lineno": 122,
+        "end_lineno": 175
+      },
+      {
+        "type": "function",
+        "name": "save_figure",
+        "lineno": 178,
+        "end_lineno": 195
+      },
+      {
+        "type": "function",
+        "name": "unavailable",
+        "lineno": 198,
+        "end_lineno": 201
+      },
+      {
+        "type": "function",
+        "name": "room_panels",
+        "lineno": 204,
+        "end_lineno": 259
+      },
+      {
+        "type": "function",
+        "name": "plot_price_overview",
+        "lineno": 262,
+        "end_lineno": 314
+      },
+      {
+        "type": "function",
+        "name": "plot_median_price",
+        "lineno": 317,
+        "end_lineno": 328
+      },
+      {
+        "type": "function",
+        "name": "plot_low_price_share",
+        "lineno": 331,
+        "end_lineno": 344
+      },
+      {
+        "type": "function",
+        "name": "plot_low_price_by_room",
+        "lineno": 347,
+        "end_lineno": 364
+      },
+      {
+        "type": "function",
+        "name": "plot_availability",
+        "lineno": 367,
+        "end_lineno": 422
+      },
+      {
+        "type": "function",
+        "name": "plot_availability_by_area",
+        "lineno": 425,
+        "end_lineno": 460
+      },
+      {
+        "type": "function",
+        "name": "room_snapshot_heatmaps",
+        "lineno": 463,
+        "end_lineno": 498
+      },
+      {
+        "type": "function",
+        "name": "plot_low_availability",
+        "lineno": 501,
+        "end_lineno": 510
+      },
+      {
+        "type": "function",
+        "name": "plot_high_rating",
+        "lineno": 514,
+        "end_lineno": 523
+      },
+      {
+        "type": "function",
+        "name": "plot_unrated",
+        "lineno": 526,
+        "end_lineno": 535
+      },
+      {
+        "type": "function",
+        "name": "latest_snapshot",
+        "lineno": 538,
+        "end_lineno": 540
+      },
+      {
+        "type": "function",
+        "name": "plot_dissatisfaction",
+        "lineno": 543,
+        "end_lineno": 564
+      },
+      {
+        "type": "function",
+        "name": "plot_aspect_complaints",
+        "lineno": 567,
+        "end_lineno": 610
+      },
+      {
+        "type": "function",
+        "name": "plot_calendar_monthly",
+        "lineno": 613,
+        "end_lineno": 643
+      },
+      {
+        "type": "function",
+        "name": "main",
+        "lineno": 646,
+        "end_lineno": 691
+      },
+      {
+        "type": "main",
+        "name": "__main__",
+        "lineno": 694,
+        "end_lineno": 695
+      }
+    ]
+  },
+  "configs/porto.yaml": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\configs\\porto.yaml",
+    "module_folder": "01_pipeline_va_config",
+    "total_lines": 41,
+    "size": 1348,
+    "mtime": 1795353735.3044863,
+    "split_mode": "single_doc",
+    "items": []
+  },
+  "notebooks/extract_reviews.ipynb": {
+    "path": "C:\\Users\\HP\\Downloads\\HKI_2026-2027\\LTXLDL\\test\\New folder\\final_ver\\notebooks\\extract_reviews.ipynb",
+    "module_folder": "09_extract_reviews",
+    "total_code_cells": 1,
+    "code_cells": [
+      {
+        "cell_index": 1,
+        "lines": 89
+      }
+    ],
+    "size": 6625,
+    "mtime": 1795353736.1856172,
+    "split_mode": "single_doc",
+    "items": []
+  }
+}
