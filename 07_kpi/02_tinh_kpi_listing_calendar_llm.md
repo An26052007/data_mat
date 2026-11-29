@@ -207,6 +207,21 @@ Dưới đây là ví dụ mô phỏng quá trình tính toán trên tập mẫu
 }
 ```
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+Xét tập con thực tế **`A04` - `Private room`** (`16` căn hộ trong `listings.csv`, với tham chiếu `citywide_medians = {"Entire home/apt": 125.00, "Private room": 67.50}`) so sánh giữa hai mốc **`2026-06-23`** (`is_price_snapshot=True`) và **`2025-12-25`** (`is_price_snapshot=False`):
+
+| Chỉ số | Mốc `2026-06-23` (`is_price_snapshot=True`) | Mốc `2025-12-25` (`is_price_snapshot=False`) | Cách tính thực tế từ code (`L339-L389`) |
+|---|---|---|---|
+| `active_listings` | `16` | `16` | `sub_df["id"].nunique()` (`L318`) |
+| `valid_price_count` | `16` | `0` | `2026-06-23` đủ 16 giá hợp lệ; `2025-12-25` khuyết 100% giá (`L341`, `L361`) |
+| `median_price_eur` (KPI 1) | `72.00` | `NaN` | `2026-06-23`: trung vị 16 giá hợp lệ (`L343`); mốc cũ gán `np.nan` (`L362`) |
+| `low_price_listing_share_pct` (KPI 2) | `50.00%` | `NaN` | Có `8/16` phòng có `numeric_price <= 67.50` -> `8 / 16 * 100 = 50.00%` (`L349-L354`) |
+| `high_rating_share_pct` (KPI 5) | `72.73%` | `72.73%` | `rated_count = 11` (bỏ 5 ô `NaN`), có `8` phòng `>= 4.5` -> `8 / 11 * 100 = 72.73%` (`L378-L382`) |
+| `unrated_listing_share_pct` (KPI 6) | `31.25%` | `31.25%` | `unrated_count = 5` (tính trên `active_listings = 16`) -> `5 / 16 * 100 = 31.25%` (`L388-L389`) |
+
+*(Đối chiếu chéo: toàn bộ các số liệu trên khớp 100% với 2 dòng tương ứng của `A04` `Private room` trong `data/processed/kpi_by_room_type_and_snapshot.csv`).*
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao khi tính KPI 2 (`low_price_listing_share_pct`), nhóm không đặt một ngưỡng cố định (ví dụ phòng dưới 50 EUR là giá rẻ) mà lại so sánh với trung vị toàn thành phố theo từng loại phòng?
 - **Đáp án chốt:** Vì mức giá căn hộ nguyên căn (`Entire home/apt`) và phòng riêng (`Private room`) có sự chênh lệch tự nhiên rất lớn (nguyên căn thường đắt gấp 2-3 lần phòng riêng). Nếu dùng một ngưỡng cố định, toàn bộ phòng riêng sẽ bị phân loại là giá rẻ còn nguyên căn thành giá đắt; việc so sánh tương đối theo trung vị từng loại phòng giúp phản ánh đúng mức độ cạnh tranh giá của từng phân khúc trong khu vực.
@@ -331,6 +346,21 @@ Dưới đây là ví dụ mô phỏng quá trình tính toán trên 2 căn hộ
 }
 ```
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Ví dụ 2 `listing_id` thật thuộc khu vực `A06` tại mốc `2026-06-23` (`data/processed/2026-06-23/calendar.csv`):**
+
+| `listing_id` thật (`A06`) | Tổng số dòng hợp lệ (`t`/`f`) | Số ngày `available == 't'` | Tỷ lệ mở bán cả năm (`mean`) | Thành viên `low_avail_set` (`mean < 0.20`) |
+|---|---|---|---|---|
+| `"1008152262329675597"` | `365` | `23` | `0.0630` (`6.30%`) | `True` (thuộc `low_avail_set`) |
+| `"1000119467459051306"` | `365` | `286` | `0.7836` (`78.36%`) | `False` (không thuộc `low_avail_set`) |
+
+- **Chạy thử qua `compute_calendar_kpis_fast` trên 2 căn này (`730` ngày):**
+  + `calendar_available_rate_pct = (23 + 286) / 730 * 100 = 42.33%` (`L428-L430`).
+  + `low_availability_listing_share_pct = 1 / 2 * 100 = 50.00%` (`L436-L438`).
+- **Kết quả thực tế khi chạy đủ cả `127` listing của `A06` ở mốc `2026-06-23`:**
+  + Trong `kpi_by_area_and_snapshot.csv` (dòng `A06`, `2026-06-23`), toàn bộ `127` căn (`46.355` ngày) cho **`calendar_available_rate_pct = 59.05%`** và **`low_availability_listing_share_pct = 11.02%`** (`14/127` căn thuộc `low_avail_set`).
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** KPI 3 `calendar_available_rate_pct` có phải là tỷ lệ phòng được thuê (Occupancy Rate) không?
 - **Đáp án chốt:** Tuyệt đối không! Inside Airbnb cung cấp trạng thái `available = 't'` (true - còn mở bán/chưa có người đặt) và `'f'` (false - đóng lịch). Trạng thái `'f'` có thể do khách đã thuê hoặc do chủ nhà tự chủ động khóa lịch không bán. Do đó, hệ thống gọi chuẩn xác đây là "Tỷ lệ ngày mở bán khả dụng", không thể suy diễn ngược thành tỷ lệ lấp đầy du lịch nếu không có giả định phụ trợ.
@@ -420,6 +450,20 @@ Dưới đây là ví dụ mô phỏng quá trình tính toán trên 2 căn hộ
 | `L488` | Tìm khía cạnh có số lượt chê nhiều nhất: `max(aspect_criticized_counts, key=aspect_criticized_counts.get)`. | Biến chuỗi `top_aspect` (KPI 8). | Xác định tâm điểm khiếu nại của khách du lịch tại khu vực. |
 | `L489-L490` | Nếu khía cạnh đứng đầu có số lượt chê bằng 0, gán `top_aspect = "none"`. | Biến `top_aspect` đổi thành `"none"`. | Tránh chỉ định nhầm một khía cạnh khi thực tế khu vực không hề có bất kỳ lời phàn nàn nào. |
 | `L492-L498` | Trả về từ điển chứa đầy đủ 5 chỉ số đánh giá trải nghiệm khách hàng. | Trả về kết quả cho hàm điều phối. | Hoàn tất tính toán KPI 7 và KPI 8. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Input thật:** Tập con `llm_sub` gồm toàn bộ **`41` review** của khu vực **`A06`** trong `data/processed/llm_results.csv` (trong đó có các review như `98163780`, `106624182`, `516310349` mang nhãn `mixed` và `78050141`, `100401596` mang nhãn `positive`).
+
+**Xử lý từng bước (`L463-L498`):**
+1. Đếm phân bố cảm xúc (`total_classified = 41`): `positive = 35`, `mixed = 6`, `negative = 0`.
+2. Tính 4 tỷ lệ cảm xúc (`L478-L481`):
+   - `llm_positive_rate_pct = 35 / 41 * 100 = 85.37%`
+   - `llm_mixed_rate_pct = 6 / 41 * 100 = 14.63%`
+   - `llm_negative_rate_pct = 0 / 41 * 100 = 0.00%`
+   - **KPI 7 (`llm_dissatisfaction_rate_pct`):** `(6 + 0) / 41 * 100 = 14.63%`
+3. Đếm lượt chê từng khía cạnh trong `STANDARD_ASPECTS` (`L483-L487`): `location: 3`, `noise: 2`, `cleanliness: 1`, `amenities: 1`, `host: 0`, `value: 0`, `safety: 0`.
+4. **KPI 8 (`top_criticized_aspect`, `L488-L490`):** Khía cạnh lớn nhất là `"location"` (`3 > 0`), khớp hoàn toàn với dòng `A06` trong `data/processed/kpi_by_area_and_snapshot.csv`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao KPI 7 (`llm_dissatisfaction_rate_pct`) lại cộng cả review `mixed` (lẫn lộn) vào với `negative` (tiêu cực) mà không tính riêng mỗi `negative`?

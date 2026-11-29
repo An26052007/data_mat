@@ -116,6 +116,19 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 366 đến dòng 536
 | L419-L420 | Nếu không có dữ liệu hợp lệ: gọi `unavailable(ax)`. | Xử lý ô trống rỗng. | Tránh lỗi chương trình. |
 | L421-L423 | Gọi `save_figure` lưu file `fig03_1_availability.png` kèm chú thích cảnh báo: `Lịch đóng có thể do đặt phòng hoặc chủ nhà khóa lịch...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Lưu kết quả biểu đồ vào thư mục `figures/`. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Xác định tháng đối chiếu (`L377-L378`): `snapshot_date.max() = 2026-06-23` -> `month = 2026-07-01` (`07/2026`). Bảng `focus` lọc từ `kpi_calendar_monthly_trend.csv` cho `ALL_PORTO` tại `year_month = 2026-07`:
+
+| `snapshot_date` | `total_calendar_days` | `available_days` | `calendar_available_rate_pct` | Vai trò & Màu vẽ (`L381, L391-L397`) |
+|---|---|---|---|---|
+| `2025-09-21` | `31000` | `20664` | **`66.66%`** | `before` (`iloc[0]`) -> xanh `#0072B2` |
+| `2025-12-25` | `31000` | `23837` | `76.89%` | đường nền -> xám `#B8C0C8` |
+| `2026-03-26` | `31000` | `21577` | `69.60%` | đường nền -> xám `#B8C0C8` |
+| `2026-06-23` | `30970` | `13370` | **`43.17%`** | `after` (`iloc[-1]`) -> cam `#D55E00` |
+
+- **Output (`fig03_1_availability.png`):** Tiêu đề `"Lịch tháng 07/2026: 66.66% và 43.17% khả dụng ở hai lần chụp"`, tiêu đề phụ `"Toàn mẫu phân tích • So snapshot 21/09/2025 với 23/06/2026"`, chấm điểm `scatter` và gắn `annotate` `66.66%` / `43.17%` tại `07/2026`. Mỗi đường dùng `reindex(pd.date_range(..., freq="MS"))` để nếu có tháng khuyết sẽ chèn `NaN` làm ngắt nét thay vì nối thẳng.
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao ở dòng 380-381, tác giả lại chọn snapshot sớm nhất và muộn nhất có dữ liệu của tháng đó (`before, after = focus.iloc[0], focus.iloc[-1]`) mà không chọn cặp có độ chênh lệch tỷ lệ lớn nhất để làm nổi bật câu chuyện?
 - **Đáp án:** Trong nghiên cứu và trình bày dữ liệu khoa học, việc chọn cặp có chênh lệch lớn nhất được coi là hành vi thổi phồng câu chuyện (data cherry-picking) và làm méo mó tính khách quan. Việc chọn mốc sớm nhất và muộn nhất phản ánh đúng tiến trình thay đổi tự nhiên theo thời gian khảo sát (ví dụ cách nhau 9 tháng) giúp người đọc quan sát sự thu hẹp lịch phòng trống thực tế.
@@ -196,6 +209,18 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 366 đến dòng 536
 | L449-L452 | Duyệt từng tọa độ ma trận: nếu giá trị là `NaN`, in chữ `"N/A"` màu xám tại tâm ô `(column + 0.5, row + 0.5)`. | Chữ N/A xuất hiện tại các ô khuyết số liệu. | Phân biệt rõ ràng giữa thiếu dữ liệu (N/A) với mức 0.00%. |
 | L453-L456 | Thiết lập nhãn trục X, nhãn trục Y, xoay nhãn snapshot 30 độ và giữ nhãn khu vực nằm ngang (`rotation=0`). | Hoàn thiện hệ trục tọa độ. | Giúp người đọc không bị mỏi cổ khi đọc tên khu vực. |
 | L457-L460 | Gọi `save_figure` lưu ảnh `fig03_2_availability_by_area.png` kèm chú thích: `Số trong ô là calendar_available_rate_pct... Ô xám N/A là thiếu dữ liệu, không phải 0%...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Hoàn tất biểu đồ bổ trợ cho KPI 3. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Trích 3 vùng tương phản tại cột snapshot `2026-06-23` từ `kpi_by_room_type_and_snapshot.csv` sau bước `pivot` (`L442-L443`):
+
+| `analysis_area` | Ô Heatmap trái: `Nguyên căn` (`%`) | Ô Heatmap phải: `Phòng riêng` (`%`) | Sắc độ trên thang chung `"Blues"` (`0-100%`) |
+|---|---|---|---|
+| `A02` | `74.89` | `85.58` | Xanh đậm (độ mở bán cao nhất ở cả 2 phân khúc) |
+| `A06` | `59.32` | `58.19` | Xanh trung bình nhạt (thấp đều cả 2 phân khúc) |
+| `A08` | `71.92` | `52.19` | Phân hóa mạnh giữa Nguyên căn và Phòng riêng |
+
+- **Output (`fig03_2_availability_by_area.png`):** Hai ma trận `8x4` dùng chung thanh màu `0-100%`, giữ nền `#D9D9D9` cho ô `NaN` (nếu có) và hiển thị đúng giá trị tổng hợp cả kỳ lịch mà không lấy trung bình các tháng.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao ở dòng 444 lại phải gọi `ax.set_facecolor("#D9D9D9")` trước khi gọi `sns.heatmap`?
@@ -352,6 +377,12 @@ Thang màu (Colorbar): [0% = trắng  -------------------->  25% = xanh đậm]
 | L503-L506 | Gọi hàm `room_snapshot_heatmaps`: truyền cột `"low_availability_listing_share_pct"`, tiêu đề đầy đủ và nhãn thanh màu `"Listing có khả dụng thấp (%)"`. | `fig` nhận đối tượng Figure gồm 2 heatmap đã được vẽ hoàn chỉnh. | Tái sử dụng hàm khung giúp giữ chặt chẽ tính nhất quán của bộ giao diện. |
 | L507-L510 | Gọi `save_figure` lưu ảnh `fig04_low_availability.png` kèm chú thích: định nghĩa khả dụng thấp là còn mở bán dưới 20% số ngày, mẫu số là listing đủ dữ liệu calendar và nhắc nhở kỳ lịch các snapshot không nhất thiết giống nhau. | Xuất file ảnh và giải phóng bộ nhớ. | Lưu biểu đồ ra ổ đĩa với đầy đủ lưu ý khoa học. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Khi `plot_low_availability` gọi `room_snapshot_heatmaps` trên `kpi_by_room_type_and_snapshot.csv` (toàn bộ 8 vùng x 4 snapshot x 2 loại phòng):
+- **Tính giới hạn thang màu chung (`L471-L473`):** Giá trị lớn nhất trong toàn bộ 64 ô là `30.77%` tại `(A08, 2026-06-23, Private room)`. Công thức `min(100, max(5, math.ceil(30.77 / 5) * 5))` cho `upper = 35`.
+- **Các ô điển hình tại `2026-06-23`:** `A08 Private room = 30.77%` (đậm nhất, sát đỉnh `35%`), `A06 Entire home/apt = 11.34%`, `A02 Entire home/apt = 2.68%`, `A02 Private room = 0.00%` (trắng nhạt đáy thang màu).
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** "Listing có khả dụng thấp" trong KPI 4 được quy định như thế nào và con số 20% có ý nghĩa gì?
 - **Đáp án:** Một listing được xem là có khả dụng thấp nếu số ngày mở bán tiếp nhận khách trên lịch nhỏ hơn 20% tổng số ngày quan sát hợp lệ trong năm (ví dụ mở bán dưới 73 ngày trong 365 ngày). Đây là dấu hiệu cho thấy căn hộ gần như đã kín lịch hoặc chủ nhà chủ yếu khóa phòng không kinh doanh trên Airbnb.
@@ -392,6 +423,13 @@ Thang màu (Colorbar): [0% = trắng  -------------------->  25% = xanh đậm]
 | L514-L515 | Khai báo hàm và chuỗi tài liệu: KPI 5: tỷ lệ listing đánh giá cao theo vùng, snapshot và loại phòng. | Định nghĩa chữ ký hàm. | Nhận diện biểu đồ thể hiện KPI 5. |
 | L516-L519 | Gọi hàm `room_snapshot_heatmaps`: truyền cột `"high_rating_share_pct"`, tiêu đề biểu đồ, nhãn thanh màu `"Listing có đánh giá cao (%)"` và ép mốc `upper=100`. | `fig` nhận Figure gồm 2 heatmap có thang đo màu 0-100%. | Ép mốc 100% giúp nhìn rõ tỷ lệ đạt tiêu chuẩn trên thang đo tổng thể toàn diện. |
 | L520-L523 | Gọi `save_figure` lưu ảnh `fig05_high_rating.png` kèm chú thích: mẫu số là listing có rating hợp lệ, CSV chưa có cỡ mẫu rating và nhắc nhở chênh lệch chưa chứng minh khác biệt chất lượng dịch vụ. | Xuất file ảnh và giải phóng bộ nhớ. | Cung cấp đầy đủ giới hạn nghiệp vụ để người đọc không đưa ra kết luận chủ quan. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Trích số liệu `high_rating_share_pct` tại `2026-06-23` từ `kpi_by_room_type_and_snapshot.csv` với `upper=100` (`L519`):
+- **Nguyên căn:** `A02 = 96.26%`, `A04 = 91.89%`, `A08 = 81.37%`.
+- **Phòng riêng:** `A01 = 100.00%`, `A08 = 95.83%`, `A02 = 71.43%`, `A03 = 66.67%`, `A07 = 66.67%`.
+- **Output (`fig05_high_rating.png`):** Cả hai ô đều hiển thị nhãn `X.XX%` trên thang màu cố định `0-100%` và chèn ghi chú ở chân trang rằng CSV chưa cung cấp trực tiếp cỡ mẫu rating (`rated_count`).
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao ở dòng 519 khi gọi `room_snapshot_heatmaps` cho KPI 5, ta lại phải truyền `upper=100` thay vì để hàm tự động tính `upper`?
@@ -436,6 +474,18 @@ Thang màu (Colorbar): [0% = trắng  -------------------->  25% = xanh đậm]
 | L526-L527 | Khai báo hàm và chuỗi tài liệu: KPI 6: so sánh tỷ lệ chưa có rating theo khu vực và loại phòng. | Định nghĩa chữ ký hàm. | Nhận diện biểu đồ thể hiện KPI 6. |
 | L528 | Lọc bảng `room` tại đúng mốc snapshot mới nhất: `frame = latest_snapshot(data["room"])`. | `frame` chỉ giữ dữ liệu của mốc khảo sát gần nhất. | KPI 6 phản ánh hiện trạng đánh giá gần nhất của thị trường. |
 | L529-L535 | Gọi hàm `room_panels`: truyền `frame`, chỉ số `"unrated_listing_share_pct"`, tiêu đề, file `"fig06_unrated.png"`, chú thích giải thích tỷ lệ chưa có điểm và nhắc nhở thiếu điểm là thiếu thông tin, không phải chất lượng thấp. | Biểu đồ thanh ngang kép được tạo và lưu ra đĩa. | Hoàn tất biểu đồ số 9 trong danh mục. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Sau khi `latest_snapshot(data["room"])` lọc đúng mốc `2026-06-23` (16 dòng của `A01-A08`), trích 3 vùng tiêu biểu:
+
+| `analysis_area` | `Entire home/apt` (`unrated_listing_share_pct`, `listing_count`) | `Private room` (`unrated_listing_share_pct`, `listing_count`) | Nhãn in trên `fig06_unrated.png` |
+|---|---|---|---|
+| `A04` | `0.00%` (`n=111`) | `31.25%` (`n=16`) | `"0.00% (n=111)"` / `"31.25% (n=16)"` |
+| `A07` | `0.00%` (`n=117`) | `14.29%` (`n=7`) | `"0.00% (n=117)"` / `"14.29% (n=7)"` |
+| `A01` | `1.69%` (`n=118`) | `0.00%` (`n=4`) | `"1.69% (n=118)"` / `"0.00% (n=4)"` |
+
+- **Output:** Vì `latest_snapshot` chỉ trả về 1 mốc ngày nên lưới `room_panels` có đúng 1 ô duy nhất (`23/06/2026`), trục X khóa `0-100%`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** "Listing chưa có điểm đánh giá" (unrated) mang ý nghĩa gì và tại sao không thể coi những listing này là phòng có chất lượng kém?

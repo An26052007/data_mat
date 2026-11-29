@@ -102,6 +102,11 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
 | L529 | Trả về `cand` mặc định nếu không tìm thấy tệp nào. | Trả về `Path` dự kiến. | Giúp hàm báo lỗi FileNotFoundError rõ ràng ở bước nạp tiếp theo. |
 | L532-L538 | Hàm `resolve_assignment_files`: gọi `resolve_assignment_file` cho cả 3 tập `listings`, `reviews`, `areas` và trả về một từ điển. | Trả về từ điển 3 đường dẫn `{"listings": ..., "reviews": ..., "areas": ...}`. | Cung cấp hàm tiện ích một lần gọi đủ cả 3 tệp. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`configs/porto.yaml` & `configs/assignments/`)**:
+  - **Input cấu hình (`configs/porto.yaml` L10-L12):** `assign_cfg` có sẵn `listings_file: configs/assignments/porto_listings.csv`, `reviews_file: configs/assignments/porto_reviews.csv`, `areas_file: configs/assignments/porto_areas.csv`.
+  - **Xử lý ở `L508-L512` (Ưu tiên 1 - Nhánh 1):** Kiểm tra `Path(PROJECT_ROOT / "configs/assignments/porto_listings.csv").is_file()` -> `True` -> trả về ngay tệp riêng của Porto (không rơi xuống `group_listings.csv`).
+  - **Fallback *(giả định xóa cả 3 file `porto_*.csv` và bỏ khóa trong YAML)*:** Bỏ qua `L508-L522`, đi tới `L525-L527` tìm thấy `configs/assignments/group_listings.csv` (`84.000` dòng), `group_reviews.csv`, `group_areas.csv` (`224` dòng) và trả về đường dẫn tệp `group_*`.
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Nếu trong thư mục `configs/assignments/` có cả hai tệp `porto_listings.csv` và `group_listings.csv` thì hàm sẽ chọn tệp nào?
     *Đáp án*: Hàm sẽ chọn `porto_listings.csv` vì tệp riêng của thành phố thuộc Mức ưu tiên 1, được kiểm tra trước Mức ưu tiên 2 (`group_listings.csv`).
@@ -163,6 +168,13 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
 | L570-L571 | Kiểm tra nếu `sub.empty`: ném lỗi `ValueError`. | Báo lỗi không tìm thấy phòng nào. | Ngăn ngừa pipeline chạy trên tập dữ liệu rỗng. |
 | L572 | `return sub[["listing_id", "analysis_area"]].copy()` | Trả về bản sao DataFrame chứa 2 cột cần thiết. | Cung cấp đúng 1.000 căn hộ và 8 khu vực `analysis_area` cho pipeline. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`porto_listings.csv` vs `group_listings.csv`)**:
+  - **Nhánh Ưu tiên 1 (`configs/assignments/porto_listings.csv`, 1.000 dòng):**
+    - 2 dòng mẫu thật (dòng đầu và dòng dữ liệu thứ 462 trong `porto_listings.csv`): `{'listing_id': '105347', 'analysis_area': 'A04'}` và `{'listing_id': '516547191735886534', 'analysis_area': 'A05'}` (trong tập ID 18 chữ số) -> `p1_file.name` không bắt đầu bằng `group_` -> trả về ngay 2 cột `['listing_id', 'analysis_area']`.
+  - **Nhánh Ưu tiên 2 (`configs/assignments/group_listings.csv`, 84.000 dòng, 5 cột `['Lớp', 'Nhóm', 'Mã dữ liệu', 'listing_id', 'analysis_area']`):**
+    - Dòng đầu thật của lớp khác bị loại: `{'Lớp': 'UET.DSE2049 1', 'Nhóm': '1', 'Mã dữ liệu': 'DSE2049-C01-G01-amsterdam', 'listing_id': '50263', 'analysis_area': 'A08'}`.
+    - Lọc `df["Mã dữ liệu"] == "DSE2049-C06-G02-porto"` giữ lại đúng `1.000` dòng (dòng đầu khớp `105347 -> A04`), trả về `sub[["listing_id", "analysis_area"]]`.
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Tại sao khi đọc tệp phân công bắt buộc phải truyền `dtype="string"` ở dòng 553 và 561?
     *Đáp án*: Vì các cột `listing_id` là dãy số nguyên rất lớn (có thể lên tới 18 chữ số trên Airbnb). Nếu không để `dtype="string"`, Pandas sẽ tự động đọc thành kiểu số thực `float64`, làm biến đổi các chữ số cuối và thêm đuôi `.0`, khiến phép map khu vực và lọc dữ liệu bị thất bại 100%.
@@ -219,6 +231,11 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
 | L595-L604 | Xác định cột mã dữ liệu, lọc theo `datacode` (hoặc theo `city`), kiểm tra không được để bảng rỗng. | Biến `sub` chứa tập con review của nhóm. | Lọc đúng 5.000 review của Porto. |
 | L605-L606 | Lọc giữ lại các cột thiết yếu có trong bảng: `["review_id", "listing_id", "Mẫu LLM", "Nhãn tay"]` và trả về bản sao. | Trả về DataFrame chứa các cột đánh giá và nhãn đối chứng. | Cung cấp danh sách ID review phục vụ lọc snapshot và đánh giá mô hình. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`configs/assignments/porto_reviews.csv`, 5.000 dòng)**:
+  - Dòng mẫu 1 (nằm trong cả 1.000 mẫu LLM và 100 nhãn tay): `{'review_id': '9135962', 'listing_id': '1284759', 'Mẫu LLM': 'x', 'Nhãn tay': 'x'}`.
+  - Dòng mẫu 2 (chỉ thuộc tập 5.000 nền): `{'review_id': '941771', 'listing_id': '264087', 'Mẫu LLM': <NA>, 'Nhãn tay': <NA>}`.
+  - Đầu ra: DataFrame `5.000 x 4` (gồm `1.000` dòng `'x'` ở `Mẫu LLM`, `100` dòng `'x'` ở `Nhãn tay`) giữ nguyên ID chuỗi từ `dtype="string"`. Nếu fallback sang `group_reviews.csv` (`['Lớp', 'Nhóm', 'Mã dữ liệu', 'review_id', 'listing_id', 'Mẫu LLM', 'Nhãn tay']`), code lọc theo `DSE2049-C06-G02-porto` rồi cắt đúng 4 cột này.
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Hai cột `Mẫu LLM` và `Nhãn tay` trong tệp phân công review dùng để làm gì?
     *Đáp án*: Cột `Mẫu LLM` đánh dấu 1.000 review được chọn để mô hình Gemini trích xuất khía cạnh cảm xúc. Cột `Nhãn tay` đánh dấu 100 review đã được các thành viên trong nhóm gắn nhãn thủ công để làm tập kiểm thử tiêu chuẩn (Ground Truth) chấm điểm độ chính xác F1-score của Baseline và LLM tại bước `evaluate`.
@@ -273,10 +290,10 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
 | L631-L634 | Xác định cột tên thành phố, lọc đúng dòng có thành phố là `"porto"`, kiểm tra nếu rỗng thì ném lỗi `ValueError`. | Biến `sub` chứa đúng 8 vùng của Porto. | Lọc đúng phân vùng của Porto từ tệp chung. |
 | L635-L638 | Chuẩn hóa dấu phẩy thành dấu chấm cho 4 cột tọa độ của `sub` và ép sang `float`, trả về bản sao. | Trả về DataFrame tọa độ chuẩn. | Đảm bảo tọa độ luôn là số thực sẵn sàng cho các phép tính toán không gian. |
 
-- **Dry-run Minh họa Chuẩn hóa Tọa độ Khu vực trong `load_assignment_areas`**:
-  - *Dữ liệu thô đầu vào từ tệp CSV*:
-    - Dòng 1: `area = "A01"`, `lon_min = "-8,6500"`, `lat_min = "41,1400"`, `lon_max = "-8,6200"`, `lat_max = "41,1600"`.
-    - Dòng 2: `area = "A02"`, `lon_min = "-8,6200"`, `lat_min = "41,1300"`, `lon_max = "-8,5900"`, `lat_max = "41,1550"`.
+- **Dry-run Minh họa Chuẩn hóa Tọa độ Khu vực trong `load_assignment_areas` (bao gồm ca giả định)**:
+  - *Dữ liệu thô đầu vào giả định từ tệp CSV*:
+    - Dòng 1 *(giả định)*: `area = "A01"`, `lon_min = "-8,6500"`, `lat_min = "41,1400"`, `lon_max = "-8,6200"`, `lat_max = "41,1600"`.
+    - Dòng 2 *(giả định)*: `area = "A02"`, `lon_min = "-8,6200"`, `lat_min = "41,1300"`, `lon_max = "-8,5900"`, `lat_max = "41,1550"`.
   - *Quá trình xử lý trong hàm (Dòng L621-L623 hoặc L635-L637)*:
     - Chuyển sang chuỗi: `df["lon_min"].astype(str)` -> `"-8,6500"`.
     - Thay thế dấu phẩy: `.str.replace(",", ".")` -> `"-8.6500"`.
@@ -285,6 +302,10 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
     - Dòng 1: `lon_min = -8.65`, `lat_min = 41.14`, `lon_max = -8.62`, `lat_max = 41.16` (toàn bộ là kiểu `float64`).
     - Dòng 2: `lon_min = -8.62`, `lat_min = 41.13`, `lon_max = -8.59`, `lat_max = 41.155` (kiểu `float64`).
   - *Kết quả nghiệp vụ*: Dữ liệu tọa độ sẵn sàng cho phép kiểm tra vị trí địa lý mà không bị lỗi kiểu chuỗi.
+
+- **Mẫu chạy thử trên dữ liệu thật (`porto_areas.csv` 8 dòng vs `group_areas.csv` 224 dòng)**:
+  - **`porto_areas.csv` (Ưu tiên 1, dấu chấm sẵn):** 2 dòng đầu là `A01: (-8.79409, 40.78018103780818, -8.61030595, 41.143183)` và `A02: (-8.79409, 41.143183, -8.61030595, 41.14906785)` -> `.astype(float)` giữ nguyên giá trị float64.
+  - **`group_areas.csv` (Ưu tiên 2, chứa dấu phẩy thập phân thực tế!):** Lọc cột `Thành phố == "Porto"` lấy được 8 dòng `A01`-`A08`, trong đó 2 dòng đầu ở file gốc là `A01: ('-8,79409', '40,78018104', '-8,61030595', '41,143183')` và `A02: ('-8,79409', '41,143183', '-8,61030595', '41,14906785')` -> `.str.replace(",", ".").astype(float)` chuyển thành `-8.79409`, `40.78018104`, `-8.61030595`, `41.143183`.
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Nếu bỏ qua bước `.str.replace(",", ".")` mà gọi trực tiếp `.astype(float)` trên cột tọa độ thì điều gì sẽ xảy ra?
@@ -383,6 +404,11 @@ Tài liệu này mổ xẻ chi tiết từ dòng 491 đến dòng 700 trong `src
 | L680-L685 | In ra màn hình số lượng dòng thực tế của từng tập dữ liệu để xác nhận. | Hiển thị: `2026-06-23: listings=1000, calendar=365000, reviews=5000`. | Cung cấp nhật ký trực quan để người dùng theo dõi số lượng dòng. |
 | L687-L692 | Gọi hàm điều phối toàn cục `run_qa(...)` truyền vào toàn bộ dữ liệu và đường dẫn xuất. | Biến `report` lưu báo cáo kiểm toán toàn diện; các tệp CSV sạch được ghi xuống ổ đĩa. | Thực thi toàn bộ quy trình kiểm toán và làm sạch. |
 | L694 | In thông báo `QA completed!`. | Màn hình terminal thông báo hoàn thành. | Kết thúc hàm main. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`main()` tại mốc `2026-06-23`)**:
+  - **Bước 1 (`L646-L656`):** `area_map` nạp 1.000 ID (`listing_ids` cỡ 1.000; `review_ids` cỡ 5.000). Ví dụ 3 ánh xạ thật: `1368894140019715095 -> 'A05'`, `35304928 -> 'A06'`, `45270999 -> 'A06'`.
+  - **Bước 2 (`L663-L678`):** Đọc `data/raw/2026-06-23/{listings,calendar,reviews}.csv.gz` -> lọc `.isin(listing_ids)` & `.isin(review_ids)` + `.map(area_map)` thu được đúng `listings=1000` (phân bố: `A01:122, A02:120, A03:130, A04:127, A05:120, A06:127, A07:124, A08:130`), `calendar=365000` (`1.000 x 365` ngày), `reviews=5000`.
+  - **Bước 3 (`L680-L694`):** Terminal in `2026-06-23: listings=1000, calendar=365000, reviews=5000`, gọi `run_qa()` xuất các file trong `data/processed/2026-06-23/` và `reports/qa_report.csv`, rồi in `QA completed!`.
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao ở dòng 668 lại dùng `.map(area_map)` mà không dùng `pd.merge()` để gán `analysis_area`?

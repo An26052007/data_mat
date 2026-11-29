@@ -38,6 +38,14 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L189 | `"price_outlier": outlier(to_numeric)` | Cờ đánh dấu giá ngoại lai vượt quá Q3 + 1.5 * IQR. | Phát hiện các mức giá bất thường cao bằng phương pháp Tukey. |
 | L191 | `return pd.DataFrame(result, index=listings.index)` | Trả về DataFrame chứa 4 cột cờ với cùng chỉ mục như `listings`. | Giữ nguyên chỉ mục giúp đồng nhất dữ liệu khi ghép các cờ sau này. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`2026-06-23/listings.csv.gz` -> 4 cột cờ `check_price`)**:
+
+| `id` thật | `price` thô | `numeric_price` | `missing_price` | `invalid_price` | `invalid_price_domain` | `price_outlier` (> 263.5) |
+|---|---|---:|:---:|:---:|:---:|:---:|
+| `1368894140019715095` | `"$42.73"` | `42.73` | `False` | `False` | `False` | `False` |
+| `35304928` | `NaN` | `NaN` | `True` | `False` (`~missing & isna()`) | `False` | `False` |
+| `45270999` | `"$530.00"` | `530.0` | `False` | `False` | `False` | `True` |
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao ở dòng 187 phải viết `~missing & to_numeric.isna()` mà không viết trực tiếp `to_numeric.isna()`?
     *Đáp án*: Vì nếu viết trực tiếp `to_numeric.isna()`, những dòng vốn đã bị thiếu giá (`missing_price`) cũng sẽ bị đánh dấu là `invalid_price`, dẫn đến việc một lỗi bị đếm trùng hai lần ở hai quy tắc khác nhau.
@@ -113,6 +121,14 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L209 | `invalid_rating = ((rating < min_rating) &#124; (rating > max_rating) &#124; (rating.isna() & ~blank(listings["review_scores_rating"]))).fillna(False)` | Series boolean `invalid_rating`. | Phát hiện điểm rating nhỏ hơn 1, lớn hơn 5 hoặc có văn bản nhưng không chuyển được thành số. |
 | L210 | `missing_rating_with_reviews = (number(listings["number_of_reviews"]) > 0) & (listings["review_scores_rating"].isna())` | Series boolean `missing_rating_with_reviews`. | Phát hiện sự bất nhất: phòng đã có người ở và viết review nhưng hệ thống lại thiếu điểm tổng kết. |
 | L212-L215 | Tạo DataFrame chứa 2 cột cờ và trả về theo chỉ mục của `listings`. | Trả về DataFrame cờ chứa kết quả kiểm tra rating. | Đảm bảo khớp chỉ mục để ghép với các bộ cờ khác. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`2026-06-23/listings.csv.gz`)**:
+
+| `id` thật | `review_scores_rating` | `number_of_reviews` | `invalid_rating` | `missing_rating_with_reviews` | Giải thích |
+|---|---:|---:|:---:|:---:|---|
+| `1368894140019715095` | `NaN` | `0` | `False` | `False` | Chưa có review nên rating trống là hợp lệ nghiệp vụ |
+| `35304928` | `4.7` | `106` | `False` | `False` | Nằm trong `[1.0, 5.0]` |
+| `45270999` | `4.95` | `241` | `False` | `False` | Nằm trong `[1.0, 5.0]` |
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Nếu căn hộ chưa từng có khách nào đến ở (`number_of_reviews = 0`) và `review_scores_rating` bị để trống (NaN) thì có bị gắn cờ `missing_rating_with_reviews` không?
@@ -220,6 +236,10 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L251 | `result = pd.concat(flag_result, axis="columns")` | Ghép nối tất cả các bảng cờ theo chiều cột thành một bảng duy nhất. | Tạo DataFrame cờ chứa đầy đủ tất cả các cờ kiểm tra. |
 | L252 | `return result.reindex(columns=list(RULES["listings"]), fill_value=False).fillna(False)` | Trả về DataFrame đã được sắp xếp lại đúng thứ tự 14 cột của `RULES["listings"]`. | Đảm bảo thứ tự các cột cờ luôn nhất quán tuyệt đối qua các snapshot, điền `False` vào ô trống. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`check_listings` trên 3 căn thật `2026-06-23`)**:
+  - `require()` kiểm đủ 8 cột bắt buộc; `standardize()` tạo `numeric_price` (`42.73`, `NaN`, `530.0`); `room_type` (`Private room` cho `1368894140019715095`, `Entire home/apt` cho `35304928` và `45270999`) đều nằm trong `ROOM_TYPES` -> `invalid_room_types = False`; `id_key(id).isna()` đều `False`.
+  - Bảng cờ đầu ra đúng 14 cột theo `RULES["listings"]`: căn `35304928` chỉ bật `missing_price = True`, căn `45270999` chỉ bật `price_outlier = True`, căn `1368894140019715095` toàn `False` (12 cột còn lại đều `0` dòng vi phạm trên cả 1.000 căn).
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Tại sao cần gọi `.reindex(columns=list(RULES["listings"]), fill_value=False)` ở dòng 252?
     *Đáp án*: Để cố định thứ tự và số lượng cột cờ chính xác 100% theo đúng danh mục 14 quy tắc đã khai báo trong `RULES["listings"]`, không bị phụ thuộc vào thứ tự ghép nối của các hàm con.
@@ -274,6 +294,13 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L274 | `"duplicate_calendar_keys": (key.assign(listing_id=ids).duplicated(["listing_id", "date"], keep=False)) & date.notna() & ids.notna()` | Cờ đánh dấu một căn hộ bị lặp 2 bản ghi lịch trong cùng một ngày. | Một căn hộ chỉ có thể có duy nhất 1 trạng thái trong 1 ngày cụ thể. |
 | L276 | `return flags.reindex(columns=list(RULES["calendar"])).fillna(False)` | Trả về DataFrame cờ đã được sắp xếp đúng 7 quy tắc của `RULES["calendar"]`. | Đồng nhất thứ tự cột cờ. |
 
+- **Mẫu chạy thử trên dữ liệu thật (So sánh `2025-09-21/calendar.csv.gz` vs `2026-06-23/calendar.csv.gz`)**:
+
+| Snapshot | Dòng mẫu đầu vào thô | Xử lý nhánh `if "price" in calendar.columns:` | Cờ đầu ra trong `flags` & file processed |
+|---|---|---|---|
+| `2025-09-21` | `listing_id='7081211', date='2025-09-21', available='f', price=NaN, adjusted_price=NaN, minimum_nights=3, maximum_nights=1125` | Có cột `price` (`True`) -> gọi `blank(price)` trả về `True` (365.000/365.000 dòng đều rỗng) | `missing_calendar_price=True`, 6 cờ còn lại `False` -> xuất `flag_missing_calendar_price=True` |
+| `2026-06-23` | `listing_id='105347', date='2026-06-25', available='f', minimum_nights=4, maximum_nights=30` | Không có cột `price` (`False`) -> nhánh `else` gán `missing_price=False, invalid_price=False` | Toàn bộ 7 cờ `False` -> Pass 2 vẫn giữ cột `flag_missing_calendar_price=False` để đồng nhất schema |
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Tại sao một số snapshot lại không có cột `price` trong `calendar.csv.gz`? Mã nguồn xử lý thế nào?
     *Đáp án*: Inside Airbnb đôi khi lưu dữ liệu lịch thu gọn không chứa cột giá để giảm dung lượng. Mã nguồn xử lý rất tinh tế ở dòng 257-263 bằng cách kiểm tra `if "price" in calendar.columns:`, nếu không có sẽ tự tạo Series toàn `False` và sau đó ở bước tổng hợp sẽ ghi chú rõ sự khác biệt schema vào báo cáo mà không bị dừng pipeline.
@@ -317,6 +344,10 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L289 | `"missing_listing_id": id_key(reviews["listing_id"]).isna()` | Cờ thiếu ID căn hộ. | Không thể gắn đánh giá này vào căn hộ nào trên địa bàn Porto. |
 | L290 | `"duplicate_review_keys": ids.duplicated(keep=False) & ids.notna()` | Cờ đánh dấu ID đánh giá bị lặp lại trong cùng một snapshot. | Phát hiện bản ghi bị duplicate khóa chính trong cùng một tệp. |
 | L292 | `return result.reindex(columns=list(RULES["reviews"])).fillna(False)` | Trả về DataFrame cờ đúng thứ tự 6 quy tắc của `RULES["reviews"]`. | Đồng nhất định dạng cờ. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`2026-06-23/reviews.csv.gz`)**:
+  - Lấy 2 dòng thật `id='8103561'` (`listing_id='1657483'`, `date='2013-10-15'`, `comments` có nội dung tiếng Anh) và `id='977456428494521626'` (`listing_id='105347'`, `date='2023-09-10'`).
+  - `_date()` parse thành công về `Timestamp`, `id_key()` giữ nguyên `'8103561'` và `'977456428494521626'`, `blank(comments)` là `False`, `duplicated` là `False` -> cả 6 cờ nội tại đều `False` (khớp `0` dòng vi phạm trên 5.000 reviews ở `qa_report.csv`).
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Nếu một khách hàng chỉ chấm điểm mà không viết bất kỳ chữ nào trong ô `comments` thì sẽ bị đánh cờ gì?
@@ -381,6 +412,11 @@ Tài liệu này mổ xẻ chi tiết toàn bộ 9 hàm kiểm tra chất lượ
 | L320 | `conflicting_ids = set(conflicting[(conflicting["listing_id"] > 1) &#124; (conflicting["dates"] > 1)].index) & repeating_ids` | Tập hợp `conflicting_ids` chứa các ID bị xung đột danh tính. | Giao với `repeating_ids` để xác định đúng các ID có mặt xuyên snapshot bị thay đổi nội dung. |
 | L322-L328 | Vòng lặp duyệt lại từng snapshot: tạo DataFrame chứa 2 cột cờ xuyên snapshot: `repeated_review_id_cross_snapshot` và `conflicting_identity_cross_snapshot`. | Từ điển `result` ánh xạ từ tên snapshot sang DataFrame cờ. | Chuyển kết quả kiểm toán toàn cục trở về từng snapshot riêng lẻ để ghi báo cáo. |
 | L330 | Trả về từ điển `result`. | Hoàn tất kiểm toán xuyên snapshot. | Cung cấp hai cột cờ đặc biệt cho tập dữ liệu reviews. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`review_id = 8103561` xuyên 4 snapshot)**:
+  - **Input từ 4 kỳ (`2025-09-21`, `2025-12-25`, `2026-03-26`, `2026-06-23`):** Ở cả 4 kỳ, dòng `id='8103561'` đều có `listing_id='1657483'` và `date='2013-10-15'`.
+  - **Xử lý gom nhóm:** `combined.groupby("id")["snapshot"].nunique()` trả về `4 > 1` -> `'8103561'` nằm trong `repeating_ids`. Tiếp theo `canon.groupby("id").agg(...)` cho `listing_id = 1` và `dates = 1` (không `> 1`) -> không nằm trong `conflicting_ids`.
+  - **Output trong `data/processed/{snapshot}/reviews.csv` & `qa_report.csv`:** cả 4 kỳ gắn `flag_repeated_review_id_cross_snapshot = True` (5.000/5.000 = 100%) và `conflicting_identity_cross_snapshot = False` (0/5.000).
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao một Review ID xuất hiện ở cả 4 snapshot lại là "hiện tượng bình thường" chứ không phải lỗi?

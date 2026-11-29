@@ -38,6 +38,12 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 537 đến dòng 695
 | L538-L539 | Khai báo chữ ký hàm và chuỗi tài liệu: Chọn một snapshot, không cộng lặp mẫu LLM giữa các mốc. | Định nghĩa chữ ký hàm. | Nhấn mạnh nguyên tắc chống đếm trùng mẫu đánh giá. |
 | L540 | Lọc các dòng có `snapshot_date` bằng với giá trị lớn nhất và tạo bản sao: `return frame[frame["snapshot_date"] == frame["snapshot_date"].max()].copy()`. | Trả về DataFrame con đã sao chép. | Dùng `.copy()` để không bị cảnh báo `SettingWithCopyWarning` của pandas khi sửa đổi dữ liệu ở các bước sau. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+- **Input (`data["area"]`):** Gồm `36` dòng (`4` snapshot `2025-09-21`, `2025-12-25`, `2026-03-26`, `2026-06-23` x `9` vùng `ALL_PORTO`, `A01-A08`), trong đó các chỉ số LLM (như `16.30%` toàn mẫu hay `20.89%` tại `A03`) lặp giống hệt nhau ở cả 4 mốc.
+- **Xử lý (`L540`):** `frame["snapshot_date"].max()` cho `2026-06-23`.
+- **Output:** Trả về DataFrame bản sao chỉ gồm đúng **`9` dòng** của mốc `2026-06-23`, loại bỏ hoàn toàn nguy cơ đếm trùng 4 lần 1.000 review LLM.
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao khi phân tích các chỉ số đánh giá từ LLM trong bảng `area` và bảng `aspects`, hàm `latest_snapshot` chỉ lấy đúng một snapshot mới nhất mà không gộp cả 4 snapshot lại?
 - **Đáp án:** Trong dự án Porto, tập 1.000 đánh giá được gửi cho LLM gắn nhãn được trích xuất một lần cho toàn bộ nghiên cứu và được lưu ghép vào các snapshot. Nếu ta cộng dồn hoặc tính trung bình qua 4 snapshot, một review sẽ bị đếm lặp lại 4 lần, làm sai lệch nghiêm trọng quy mô mẫu và gây hiểu nhầm rằng đây là xu hướng biến động theo thời gian.
@@ -103,6 +109,14 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 537 đến dòng 695
 | L560 | Gọi hàm `rate_bars`: truyền `ax`, `regions`, `metric`, `reference=reference`, `count_column=count_column`. | Biểu đồ thanh ngang được vẽ kèm đường đứt nét toàn mẫu và nhãn số liệu. | Hoàn tất biểu diễn đồ họa cho KPI 7. |
 | L561-L562 | Tạo dòng ghi chú về cỡ mẫu: kiểm tra nếu có cột đếm thì in giải thích cỡ mẫu, nếu không thì ghi chú CSV chưa cung cấp. | `sample_note` lưu chuỗi giải thích mẫu số. | Minh bạch hóa nguồn gốc cỡ mẫu thống kê. |
 | L563-L564 | Gọi `save_figure` lưu ảnh `fig07_negative_reviews.png` kèm chú thích: `Tỷ lệ tiêu cực gộp = (negative + mixed) / tổng hợp lệ... Mixed chứa cả khen và chê... Nhãn LLM có sai số...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Lưu kết quả biểu đồ vào thư mục `figures/`. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Input từ `kpi_by_area_and_snapshot.csv` sau `latest_snapshot` (`2026-06-23`):
+- **Tham chiếu toàn mẫu (`ALL_PORTO`):** `llm_dissatisfaction_rate_pct = 16.30%` (`mixed = 16.10%`, `negative = 0.20%`) -> `reference = 16.30`.
+- **Các vùng tiêu biểu trong `regions`:** `A03 = 20.89%` (cao nhất, xanh `#0072B2`), `A05 = 20.20%` (xám), `A02 = 17.07%` (xám), và `A01 = 12.70%` (thấp nhất, cam `#D55E00`).
+- **Kiểm tra cột cỡ mẫu (`L559-L562`):** `"llm_review_count" in regions.columns` là `False` -> `count_column = None`, nhãn thanh chỉ in `"20.89%"` (không có `(n=...)`) và chân trang chèn chuỗi fallback *"CSV chưa có llm_review_count nên chưa thể hiển thị cỡ mẫu review theo vùng."*.
+- **Output (`fig07_negative_reviews.png`):** Tiêu đề `"A03: 20.89% review negative hoặc mixed, toàn mẫu 16.30%"`, `limit = ceil(20.89 * 1.25 / 5) * 5 = 30%`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao trong KPI 7, chỉ số "Có yếu tố tiêu cực" lại gộp cả nhãn `Negative` và nhãn `Mixed`, và tại sao ta không thể coi `Mixed` là tiêu cực hoàn toàn?
@@ -205,6 +219,18 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 537 đến dòng 695
 | L603-L606 | Thiết lập nhãn trục X (`Khía cạnh`), trục Y (`Vùng phân tích`), xoay nhãn X 35 độ và đặt tiêu đề ô `"Khác biệt giữa các vùng"`. | Hoàn thiện hệ trục ở bên phải. | Dễ đọc và thẩm mỹ cao. |
 | L607-L608 | Nếu không có dữ liệu hợp lệ cho vùng: gọi `unavailable(right)`. | Xử lý an toàn khi thiếu dữ liệu. | Tránh lỗi đồ họa. |
 | L609-L611 | Gọi `save_figure` lưu ảnh `fig08_aspect_complaints.png` kèm chú thích cảnh báo: `Một review có thể chê nhiều khía cạnh: không cộng tỷ lệ để suy ra số review riêng biệt...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Hoàn tất biểu đồ số 11 trong bộ báo cáo. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Input thực tế từ `kpi_llm_aspects_by_area.csv` tại `2026-06-23`:
+- **Ô trái (`ALL_PORTO`, sắp tăng dần để thanh cao nhất nằm trên cùng):**
+  - Top 2 nhận màu xanh `#0072B2`: `amenities` -> `"Tiện nghi"` (`8.50% (85 review)`) và `noise` -> `"Tiếng ồn"` (`6.00% (60 review)`).
+  - 5 khía cạnh còn lại nhận màu xám `#B8C0C8`: `cleanliness` (`2.50%`, `25`), `location` (`1.90%`, `19`), `host` (`1.10%`, `11`), `value` (`0.70%`, `7`), `safety` (`0.40%`, `4`).
+  - Tiêu đề (`L577`): `"Tiện nghi và tiếng ồn có tỷ lệ phàn nàn cao nhất mẫu"`. Giới hạn trục X (`L589`): `8.50 * 1.6 = 13.6%`.
+- **Ô phải (Heatmap `YlOrRd` 8 vùng x 7 khía cạnh, cột xếp theo thứ tự `ordered` từ ô trái):**
+  - Cột 1 `Tiện nghi`: cao nhất ở `A03` (`12.66%`), `A05` (`11.11%`), `A02` (`10.24%`), `A08` (`8.86%`).
+  - Cột 2 `Tiếng ồn`: nổi bật ở `A02` (`9.27%`), `A03` (`7.59%`), và dẫn đầu tại `A01` (`5.29%` > `4.23%` Tiện nghi).
+  - Cột 4 `Vị trí`: nổi bật tại ngoại ô `A06` (`7.32%`, cao nhất trong các khía cạnh của `A06`).
 
 ### Ví dụ Dry-run mini Trước -> Sau (giả định) cho `plot_aspect_complaints`
 
@@ -322,6 +348,20 @@ Khu vực \ Cột | Tiếng ồn | Vệ sinh |
 | L635-L639 | Khóa trục Y từ 0 đến 100%, xoay nhãn ngày tháng trục X 35 độ, định dạng `PercentFormatter(100)`, đặt nhãn trục X (`Tháng lưu trú`) và nhãn trục Y (`Tỷ lệ ngày khả dụng (%)`). | Hoàn thiện thẩm mỹ trục tọa độ. | Đảm bảo tính chuẩn mực và dễ đọc. |
 | L640-L641 | Nếu không có dữ liệu: gọi `unavailable(ax)`. | Xử lý an toàn khi thiếu dữ liệu. | Tránh lỗi chương trình. |
 | L642-L644 | Gọi `save_figure` lưu ảnh `fig09_calendar_monthly.png` kèm chú thích: `*Tháng biên có thể không đủ ngày... Khoảng cách đến ngày lưu trú ảnh hưởng lịch mở bán. Không suy ra mùa vụ hay tỷ lệ lấp đầy từ hình này` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Hoàn tất biểu đồ số 12 trong bộ tài liệu. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Input sau `latest_snapshot(data["calendar"])` và lọc `ALL_PORTO` gồm **14 dòng** của mốc `2026-06-23` trong `kpi_calendar_monthly_trend.csv` (trích 5 dòng đầu/đỉnh/cuối):
+
+| `year_month` | `total_calendar_days` | `available_days` | `calendar_available_rate_pct` | Vai trò trên `fig09_calendar_monthly.png` |
+|---|---|---|---|---|
+| `2026-06` | `6572` | `1987` | `30.23%` | Điểm đầu (`index=0`) -> gắn mũi tên `"Tháng biên*"`, `ha="left"` |
+| `2026-07` | `30970` | `13370` | `43.17%` | Tháng gần đầu tiên đầy đủ quan sát |
+| `2026-11` | `30000` | `24783` | **`82.61%`** | Giá trị cao nhất (`rates.max()`) |
+| `2027-06` | `23428` | `14912` | `63.65%` | Tháng cuối gần đủ ngày |
+| `2027-07` | `30` | `6` | **`20.00%`** | Điểm cuối (`index=-1`, `rates.min()`) -> gắn mũi tên `"Tháng biên*"`, `ha="right"` |
+
+- **Output:** Tiêu đề tự động (`L621`): `"Lịch mở bán: 20.0%-82.6% ngày khả dụng ở các tháng quan sát"`. Nhãn `"Tháng biên*"` ở `2027-07` cảnh báo trực tiếp rằng mức `20.00%` chỉ dựa trên `30` ngày lịch chứ không phải sụt giảm nhu cầu.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** "Tháng biên" được đánh dấu dấu hoa thị (*) trên biểu đồ fig09 mang ý nghĩa gì và tại sao phải cẩn trọng khi phân tích?

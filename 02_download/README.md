@@ -107,6 +107,11 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
   - *Câu hỏi*: Phép tính `{"data_root", "snapshots"} - config.keys()` hoạt động như thế nào?
     *Đáp án*: Đây là phép trừ tập hợp (set difference). Nó lấy tập hợp các khóa bắt buộc trừ đi tập hợp các khóa thực tế có trong `config`. Nếu kết quả còn lại phần tử nào thì đó chính là khóa bị thiếu.
 
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - **Input:** `config_path = Path("configs/porto.yaml")` (`1.348 bytes`).
+  - **Xử lý:** `yaml.safe_load` nạp được dict gồm 12 khóa cấp 1 (`city`, `data_root`, `currency`, `snapshots`, `primary_snapshot`, `datacode`, `assignments`, `qa`, `kpi`, `llm`, `baseline`, `seed`). Phép trừ `{"data_root", "snapshots"} - config.keys()` cho ra tập rỗng `set()`. Kiểm tra `config["snapshots"]` là `list` độ dài 4.
+  - **Output:** Trả về dict `config` với `config["data_root"] = "portugal/norte/porto"` và `config["snapshots"] = ["2025-09-21", "2025-12-25", "2026-03-26", "2026-06-23"]`. Nếu xóa dòng `data_root` `(giả định)`, hàm ném `ValueError: Config is missing required keys: data_root`.
+
 ---
 
 ### 3. Hàm `snapshot_url` (L35-L38)
@@ -129,6 +134,11 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Tại sao cần tham số `safe="-/"` trong hàm `quote`?
     *Đáp án*: Nếu không đặt `safe="-/"`, mặc định hàm `quote` sẽ biến dấu gạch chéo `/` thành `%2F`, làm hỏng toàn bộ cấu trúc thư mục của URL trên máy chủ web.
+
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - **Input:** `database_url = "https://data.insideairbnb.com"`, `data_root = "portugal/norte/porto"`, `snapshot = "2026-06-23"`, `filename = "listings.csv.gz"`.
+  - **Xử lý:** `data_root.strip("/")` giữ nguyên `"portugal/norte/porto"`; `quote(..., safe="-/")` giữ nguyên dấu `/` thay vì đổi thành `%2F`.
+  - **Output:** `"https://data.insideairbnb.com/portugal/norte/porto/2026-06-23/data/listings.csv.gz"`. Tương tự với `calendar.csv.gz` và `reviews.csv.gz` qua cả 4 mốc, tạo đủ 12 URL hợp lệ.
 
 ---
 
@@ -158,6 +168,11 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Magic byte của tệp gzip là gì và tại sao phải kiểm tra nó?
     *Đáp án*: Magic byte là `\x1f\x8b` (hệ thập lục phân: `0x1F 0x8B`). Cần kiểm tra vì đôi khi máy chủ Inside Airbnb trả về trang lỗi HTML 404/500 nhưng tệp vẫn được lưu dưới đuôi `.gz`, khiến lệnh giải nén ở các bước sau bị lỗi `gzip.BadGzipFile`.
+
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - *Mẫu thật 1 (`data/raw/2026-06-23/listings.csv.gz`):* `st_size = 9.460.410 bytes` (`> 2`); đọc 4 byte đầu thực tế thu được `b'\x1f\x8b\x08\x08'`, nên `raw_file.read(2) == b"\x1f\x8b"` là `True` -> hàm trả về `True`.
+  - *Mẫu thật 2 (`data/raw/2026-06-23/reviews.csv.gz`):* `st_size = 143.861.981 bytes`, 2 byte đầu là `b'\x1f\x8b'` -> trả về `True`.
+  - *Mẫu lỗi `(giả định)` HTML 404:* Server trả về trang `<html>...</html>` kích thước `1.200 bytes`; `raw_file.read(2)` ra `b'<h'` khác `b'\x1f\x8b'` -> trả về `False`, ngăn `download_files` lưu tệp rác.
 
 ---
 
@@ -197,7 +212,7 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
 | L64-L66 | Kiểm tra magic bytes của tệp tạm: `if not is_valid_gz(temporary):`. | Xóa tệp tạm và ném lỗi nếu tệp không phải Gzip hợp lệ. | Ngăn chặn việc lưu tệp lỗi HTML hoặc tệp bị cắt cụt vào dữ liệu chính thức. |
 | L67 | `temporary.replace(destination)`. | Tệp tạm `.part` được đổi tên thành tệp đích `destination`. | Đây là thao tác nguyên tử (atomic) cấp hệ điều hành, đảm bảo tệp đích chỉ xuất hiện khi đã toàn vẹn 100%. |
 
-- **Dry-run Mô phỏng Cơ chế Atomic Download**:
+- **Dry-run Mô phỏng Cơ chế Atomic Download `(giả định)`**:
   - *Giả định*: Tải tệp `listings.csv.gz` của mốc `2025-09-21`.
   - *Tiến trình*:
     1. Tạo tệp tạm: `data/raw/2025-09-21/listings.csv.gz.part`.
@@ -211,6 +226,11 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
     *Đáp án*: Nếu tải trực tiếp, khi gặp sự cố rớt mạng giữa chừng, tệp sẽ bị lưu dở dang. Lần sau chạy lại chương trình sẽ tưởng tệp đã có và bỏ qua, dẫn đến module QA đọc tệp hỏng và bị crash.
   - *Câu hỏi 2*: `temporary.replace(destination)` có ưu điểm gì so với việc đọc xong rồi copy?
     *Đáp án*: `replace()` là lệnh đổi tên (rename/move) nguyên tử ở cấp hệ thống tập tin, diễn ra gần như tức thì (dưới 1 mili giây) và không tốn thêm bất kỳ dung lượng đĩa hay bộ nhớ RAM nào.
+
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - **Input:** `url = "https://data.insideairbnb.com/portugal/norte/porto/2026-06-23/data/calendar.csv.gz"`, `destination = Path("data/raw/2026-06-23/calendar.csv.gz")`.
+  - **Xử lý:** Tạo tệp tạm `data/raw/2026-06-23/calendar.csv.gz.part`, ghi stream theo khối `CHUNK_SIZE = 1.048.576 bytes` (~14 lượt ghi cho `14.091.013 bytes`), kiểm tra `is_valid_gz(temporary)` thấy `b'\x1f\x8b'` hợp lệ, rồi gọi `temporary.replace(destination)`.
+  - **Output:** Tệp `data/raw/2026-06-23/calendar.csv.gz` xuất hiện hoàn chỉnh với dung lượng `14.091.013 bytes`; không còn tệp `.part` tồn dư.
 
 ---
 
@@ -261,6 +281,13 @@ Tệp mã nguồn gốc: [src/download.py](../full_code/2627-LTXLDL-Airbnb-dse20
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Tính chất "Idempotent" (Khả năng thực thi lặp lại) của hàm này thể hiện ở dòng code nào?
     *Đáp án*: Thể hiện ở dòng 84-86: `if not force and destination.exists() and is_valid_gz(destination): continue`. Khi chạy lệnh nhiều lần mà không truyền `--force`, hệ thống sẽ bỏ qua toàn bộ tệp đã tải hợp lệ mà không gây lỗi hay tốn băng thông tải lại.
+
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - *Chạy thực tế `python src/download.py --dry-run` (khi 12 tệp raw đã tồn tại trong `data/raw/`):*
+    - **Input:** `config` đọc từ `configs/porto.yaml` (4 snapshot), `force = False`, `dry_run = True`.
+    - **Xử lý:** Với cả 12 cặp `(snapshot, filename)`, điều kiện `not force and destination.exists() and is_valid_gz(destination)` ở L84 đều trả về `True` (nhờ magic bytes `b'\x1f\x8b'`).
+    - **Output:** In 12 dòng `Skipping existing file: ...\data\raw\{snapshot}\{filename}` và kết thúc bằng `Accounted for 12 files across 4 snapshots`, không tạo bất kỳ request HTTP nào.
+  - *Khi truyền `--force` `(giả định)`:* `not force` thành `False` nên nhánh skip bị bỏ qua; cả 12 tệp được tải đè lại qua `.part` -> `.replace()`.
 
 ---
 

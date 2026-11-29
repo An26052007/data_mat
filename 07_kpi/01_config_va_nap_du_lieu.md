@@ -224,6 +224,18 @@ Dưới đây là ví dụ dry-run mô phỏng quá trình chuẩn hóa chuỗi 
 | `"N/A"` | Nằm trong danh sách lọc từ khóa rác `("nan", "none", "null", "n/a")` | `NaN` |
 | `"-45,50 €"` | Nhận diện cờ `is_neg = True`, đổi `,` thành `.` -> `-45.50` | `-45.50` |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+Trích 4 bản ghi thật từ `data/processed/2026-06-23/listings.csv` (cùng 1 edge case định dạng châu Âu `(giả định)` để minh họa nhánh `L81-L83`):
+
+| `id` (thật) / Nguồn | Đầu vào `price` | Nhánh xử lý trong `parse_price_value` (`L69-L101`) | Kết quả `float` |
+|---|---|---|---|
+| `1294766072211541483` (`A02`, `2026-06-23`) | `"$164.50"` | `cleaned = "164.50"` (chỉ có `.` với 2 phần) -> `float("164.50")` | `164.50` |
+| `11952448` (`A01`, `2026-06-23`) | `"$1,088.00"` | Có cả `,` và `.`, `rfind(".") > rfind(",")` -> xóa `,` -> `"1088.00"` (`L84-L86`) | `1088.00` |
+| `35304928` (`A06`, `2026-06-23`) | `NaN` | `pd.isna(val)` trả về `True` tại `L69-L70` | `NaN` |
+| `1420227522126707135` (`A04`, `2026-06-23`) | `"$5.68"` | `cleaned = "5.68"` -> `float("5.68")` | `5.68` |
+| `(giả định)` Mẫu kiểm định châu Âu | `"1.250,50 EUR"` | Có cả `.` và `,`, `rfind(",") > rfind(".")` -> bỏ `.`, đổi `,` thành `.` (`L81-L83`) | `1250.50` |
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao hàm không dùng đơn giản `df["price"].str.replace("\$", "").astype(float)` mà phải viết gần 40 dòng lệnh phức tạp?
 - **Đáp án chốt:** Vì dữ liệu thực tế tại thành phố Porto (Bồ Đào Nha) sử dụng đồng EUR với dấu phân cách thập phân là dấu phẩy `,` và dấu chấm `.` làm dấu ngắt hàng nghìn. Nếu dùng lệnh đơn giản như trên, giá trị `1.200,50 EUR` sẽ bị lỗi sập chương trình hoặc chuyển sai thành `1.2` (mất trắng 1200 euro), làm sai lệch hoàn toàn KPI giá.
@@ -283,6 +295,24 @@ Dưới đây là ví dụ dry-run mô phỏng quá trình chuẩn hóa chuỗi 
 | `L128-L132` | Duyệt qua 4 cột chỉ số (`availability_365`, `review_scores_rating`, `number_of_reviews`, `calculated_host_listings_count`), ép kiểu sang số thực hoặc tạo cột `NaN` nếu thiếu. | 4 cột trên được đảm bảo tồn tại và có kiểu số. | Tránh lỗi `KeyError` và lỗi tính toán sai khi tính các KPI chất lượng và cơ cấu phòng ở bước sau. |
 | `L134` | Gán thêm cột nhãn snapshot: `df["snapshot_date"] = snapshot`. | Bảng `df` có thêm 1 cột mới `snapshot_date`. | Phục vụ việc theo dõi nguồn gốc dữ liệu khi gộp nhiều snapshot lại phân tích. |
 | `L135` | Trả về DataFrame `df`. | Trả kết quả về cho hàm gọi. | Cung cấp dữ liệu listings sẵn sàng cho tính toán. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Input thật (`data/processed/2026-06-23/listings.csv`, 3 dòng trích mẫu):**
+
+| `id` | `price` | `numeric_price` | `room_type` | `analysis_area` | `availability_365` | `review_scores_rating` | `number_of_reviews` | `calculated_host_listings_count` |
+|---|---|---|---|---|---|---|---|---|
+| `1294766072211541483` | `"$164.50"` | `164.50` | `Entire home/apt` | `A02` | `354.0` | `5.0` | `1` | `92` |
+| `1420227522126707135` | `"$5.68"` | `5.68` | `Private room` | `A04` | `301.0` | `NaN` | `0` | `62` |
+| `35304928` | `NaN` | `NaN` | `Entire home/apt` | `A06` | `340.0` | `4.7` | `106` | `64` |
+
+**Quá trình xử lý qua `load_processed_listings` (`L118-L135`):**
+1. Đọc CSV với `dtype={"id": "string", "analysis_area": "string"}` (`L118`), giữ nguyên ID 19 chữ số `"1294766072211541483"` không bị chuyển thành số thực khoa học `1.29e+18`.
+2. Cột `numeric_price` đã có từ QA (`L120` nhánh `else` ở `L126`), được ép lại `pd.to_numeric(..., errors="coerce")` về `float64` (`164.50`, `5.68`, `NaN`).
+3. Ép 4 cột `availability_365`, `review_scores_rating`, `number_of_reviews`, `calculated_host_listings_count` sang kiểu số (`L128-L132`), giữ nguyên `NaN` ở cột `review_scores_rating` của căn `1420227522126707135`.
+4. Gắn thêm cột `snapshot_date = "2026-06-23"` (`L134`) cho cả 1.000 dòng (nếu đọc mốc `2025-12-25`, cả 3 ID trên đều có `price = NaN`, `numeric_price = NaN`, `snapshot_date = "2025-12-25"`).
+
+**Output trả về (`df` sau hàm):** 1.000 dòng, đầy đủ kiểu `string` cho `id`/`analysis_area`, kiểu số cho 5 cột đo lường và thêm cột `snapshot_date = "2026-06-23"`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao cột `id` trong hàm `read_csv` lại bắt buộc phải khai báo `dtype={"id": "string"}`?
@@ -369,6 +399,30 @@ Dưới đây là ví dụ mô phỏng quá trình làm giàu dữ liệu lịch
 | `"1002"` | `"2026-08-01"` | `"f"` | `"2026-08"` | `"A02"` | `"Private room"` | `"2026-06-23"` |
 
 *(Lưu ý: Cột `price` thô đã được loại bỏ hoàn toàn để tiết kiệm bộ nhớ RAM).*
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Input thật (`data/processed/2026-06-23/calendar.csv` có 6 cột gốc; trích 3 dòng thật):**
+
+| `listing_id` | `date` | `available` | `minimum_nights` | `maximum_nights` | `flag_missing_calendar_price` |
+|---|---|---|---|---|---|
+| `105347` | `2026-06-25` | `f` | `4` | `30` | `False` |
+| `105347` | `2026-06-26` | `f` | `4` | `30` | `False` |
+| `6116557` | `2027-07-01` | `t` | `2` | `1125` | `False` |
+
+*(Ghi chú: dòng `6116557` có ngày `2027-07-01` và `available = "t"` được trích trực tiếp từ nhóm 30 dòng tháng `2027-07` trong `calendar.csv`; hai cột `minimum_nights`/`maximum_nights` của dòng này bị lược bỏ ngay khi đọc).*
+
+**Xử lý trong `load_processed_calendar` (`L152-L165`):**
+1. Đọc thử 2 dòng đầu (`nrows=2`, `L152`), chọn đúng `usecols = ["listing_id", "date", "available"]` -> loại bỏ 3 cột thừa (`minimum_nights`, `maximum_nights`, `flag_missing_calendar_price`) trên 365.000 dòng.
+2. Cắt `year_month = df["date"].str.slice(0, 7)` (`L160`) và ánh xạ `listing_area_map`, `listing_room_map` (`L161-L162`: `105347 -> A04 / Entire home/apt`, `6116557 -> A06 / Entire home/apt`).
+
+**Output trả về (7 cột sạch):**
+
+| `listing_id` | `date` | `available` | `year_month` | `analysis_area` | `room_type` | `snapshot_date` |
+|---|---|---|---|---|---|---|
+| `"105347"` | `"2026-06-25"` | `"f"` | `"2026-06"` | `"A04"` | `"Entire home/apt"` | `"2026-06-23"` |
+| `"105347"` | `"2026-06-26"` | `"f"` | `"2026-06"` | `"A04"` | `"Entire home/apt"` | `"2026-06-23"` |
+| `"6116557"` | `"2027-07-01"` | `"t"` | `"2027-07"` | `"A06"` | `"Entire home/apt"` | `"2026-06-23"` |
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao bảng calendar có 365.000 dòng lại không dùng lệnh `pd.merge(cal_df, listings_df[["id", "analysis_area"]], left_on="listing_id", right_on="id")` mà lại dùng `map()` qua từ điển?
@@ -559,6 +613,27 @@ Dưới đây là ví dụ mô phỏng quá trình làm giàu dữ liệu lịch
 | `L285-L292` | Tạo DataFrame từ `normalized_records`, làm sạch mã `listing_id` và map khu vực, loại phòng. | DataFrame `df` hoàn chỉnh từ cache JSONL. | Khôi phục đầy đủ dữ liệu phân tích cảm xúc từ bộ nhớ đệm. |
 | `L294-L301` | Kiểm tra số bản ghi khớp được khu vực. Nếu bằng 0 (do cache dùng mã băm SHA-256), ghi cảnh báo; nếu có khớp thì ghi log thành công. | Ghi nhật ký trạng thái khớp dữ liệu. | Giúp người dùng biết nguyên nhân tại sao KPI LLM nhận giá trị rỗng nếu thiếu thông tin liên kết mã phòng. |
 | `L303` | Trả về DataFrame `df`. | Trả dữ liệu về hàm gọi. | Dữ liệu cảm xúc sẵn sàng cho hàm `compute_llm_kpis`. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Input thật (`data/processed/llm_results.csv` gồm 1.000 dòng, 7 cột; trích 2 dòng thuộc `A06`):**
+
+| `review_id` | `listing_id` | `sentiment` | `aspects_positive` | `aspects_negative` |
+|---|---|---|---|---|
+| `"98163780"` | `"13694428"` | `"mixed"` | `"cleanliness; value"` | `"noise; location"` |
+| `"78050141"` | `"11998143"` | `"positive"` | `"host; location; amenities"` | `NaN` |
+
+**Xử lý trong `load_llm_cache` (`L198-L225`):**
+1. Tìm thấy `llm_results.csv` (Tầng 1), đọc `usecols = ["listing_id", "review_id", "sentiment", "aspects_positive", "aspects_negative"]` (bỏ qua cột văn bản dài `comments` và `language`).
+2. `parse_aspect_str` (`L191-L195`) thay dấu `;` bằng `,`, tách chuỗi và gọi `normalize_aspects` (`L182-L189`) -> chuẩn hóa thành danh sách Python `list[str]`. Ô `NaN` ở `aspects_negative` chuyển thành `[]`.
+3. Map `analysis_area` và `room_type` từ `master_area_map` và `master_room_map` (`L220-L221`), ghi log `Da nap thanh cong 1000 ban ghi tu llm_results.csv (matched analysis_area: 1000)`.
+
+**Output trả về (`df_res`):**
+
+| `review_id` | `listing_id` | `sentiment` | `praised_aspects` | `criticized_aspects` | `analysis_area` | `room_type` |
+|---|---|---|---|---|---|---|
+| `"98163780"` | `"13694428"` | `"mixed"` | `["cleanliness", "value"]` | `["noise", "location"]` | `"A06"` | `"Private room"` |
+| `"78050141"` | `"11998143"` | `"positive"` | `["host", "location", "amenities"]` | `[]` | `"A06"` | `"Entire home/apt"` |
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao hàm `load_llm_cache` lại thiết kế vừa đọc `llm_results.csv` vừa đọc `llm_cache.jsonl`? Nếu chưa chạy module `llm.py` thì lệnh tính KPI có bị báo lỗi dừng chương trình không?

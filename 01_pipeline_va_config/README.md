@@ -179,6 +179,12 @@ Tệp mã nguồn gốc: [run_pipeline.py](../full_code/2627-LTXLDL-Airbnb-dse20
   - *Câu hỏi*: Tại sao cần phải ném lỗi `RuntimeError` thay vì chỉ in cảnh báo `print` rồi chạy tiếp?
     *Đáp án*: Vì nếu thiếu tệp đầu vào mà bước tiếp theo vẫn chạy thì sẽ gây lỗi nghiêm trọng (Crash) ở các module sau hoặc dẫn đến tính toán trên số liệu sai lệch hoàn toàn.
 
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - *Trường hợp 1 - Hợp lệ (thật cho bước `qa`)*: `paths = [SRC / "qa.py", ROOT / "configs/assignments/porto_listings.csv", ROOT / "configs/assignments/porto_reviews.csv"]`, `step = "qa"`.
+    - Cả 3 tệp đều thỏa `p.is_file() == True` (kích thước lần lượt `34.988` B, `19.656` B, `155.399` B) -> danh sách `missing = []` -> hàm trả về bình thường, cho phép chạy `qa.py`.
+  - *Trường hợp 2 - Thiếu tệp `(giả định)`*: Giả sử người dùng chạy thẳng `--from-step baseline --to-step baseline` khi chưa chạy `qa` nên thiếu `data/processed/2026-06-23/reviews.csv`.
+    - `not p.is_file()` đúng với tệp trên -> `p.is_relative_to(ROOT)` rút gọn thành `"data\\processed\\2026-06-23\\reviews.csv"` -> ném ngoại lệ `RuntimeError: [baseline] Missing required file(s): data/processed/2026-06-23/reviews.csv`.
+
 ---
 
 ### 3. Hàm `run_step` (L34-L50)
@@ -224,6 +230,13 @@ Tệp mã nguồn gốc: [run_pipeline.py](../full_code/2627-LTXLDL-Airbnb-dse20
     *Đáp án*: Tránh tình trạng "lỗi giả vờ thành công" khi script mở tệp `open("output.csv", "w")` nhưng bị lỗi logic bên trong không ghi được dòng nào, khiến các bước tiếp theo đọc phải tệp rỗng.
   - *Câu hỏi 2*: `subprocess.run` có truyền biến môi trường `os.environ.copy()` để làm gì?
     *Đáp án*: Truyền khóa API như `GEMINI_API_KEY` và các thiết lập hệ thống từ môi trường hiện tại vào tiến trình con.
+
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  - *Thực thi bước `baseline` trên dữ liệu thật Porto*:
+    - **Input:** `name = "baseline"`, `args = ["--config", ".../configs/porto.yaml"]`, `inputs = [data/processed/2026-06-23/reviews.csv (1.688.533 bytes), configs/assignments/porto_reviews.csv (155.399 bytes)]`, `outputs = [data/processed/baseline_results.csv]`, `dry_run = False`.
+    - **Xử lý:** `require_files` xác nhận đủ `src/baseline.py` và 2 file input -> `subprocess.run` chạy `python src/baseline.py --config .../configs/porto.yaml` tại `cwd=ROOT` -> `result.returncode == 0`.
+    - **Output:** `require_files` xác nhận `data/processed/baseline_results.csv` tồn tại trên đĩa và `output.stat().st_size == 1.661.654 bytes` (`> 0`) -> in `[baseline] finished! (...)` và chuyển sang bước `llm`.
+  - *Kiểm chứng kích thước output thật ở các bước chính*: `reports/qa_report.csv` (`17.835 bytes`), `data/processed/2026-06-23/listings.csv` (`2.950.246 bytes`), `data/processed/llm_results.csv` (`345.678 bytes`), `reports/ket_qua_evaluate.md` (`2.607 bytes`). Nếu bất kỳ tệp nào trong số này có `st_size == 0` `(giả định)`, L47-L48 lập tức ngắt pipeline.
 
 ---
 
@@ -369,7 +382,16 @@ Tệp mã nguồn gốc: [run_pipeline.py](../full_code/2627-LTXLDL-Airbnb-dse20
 | L157-L158 | Bắt `RuntimeError` nếu có bước bị lỗi, in thông báo ra `sys.stderr` và return 1. | In lỗi rõ ràng và trả về mã lỗi 1 cho hệ điều hành. | Ngăn báo cáo kết quả sai và thông báo cho các script tự động hóa biết pipeline đã thất bại. |
 | L159-L160 | In thông báo hoàn thành toàn bộ hệ thống và trả về mã thành công 0. | Kết thúc hàm main với mã 0. | Đánh dấu quy trình kết thúc trọn vẹn, dữ liệu đã sẵn sàng. |
 
-- **Dry-run Mô phỏng Cơ chế Dual-Resolution trong `find_assignment_file`**:
+- **Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)**:
+  1. **`find_assignment_file("listings_file", "listings.csv")` với dữ liệu thật**:
+     - *Ưu tiên 1 (đang tồn tại trong repo):* Đọc `configs/porto.yaml` thấy `assignments.listings_file: configs/assignments/porto_listings.csv` (`19.656 bytes`, `1.000` dòng: `105347 -> A04`, `186655 -> A05`). File tồn tại -> hàm trả về ngay `configs/assignments/porto_listings.csv`.
+     - *Fallback Ưu tiên 2 (khi xóa `porto_listings.csv`):* Hàm lần lượt kiểm `porto_listings.csv` (không có), `listings.csv` (không có), rồi tìm thấy `configs/assignments/group_listings.csv` (`5.159.992 bytes`, `84.000` dòng của 84 nhóm). Khi truyền sang `qa.py`, `qa.py` lọc `Mã dữ liệu == 'DSE2049-C06-G02-porto'` và thu được đúng `1.000` dòng trùng khớp hoàn toàn (`105347 -> A04`, `186655 -> A05`).
+  2. **`main()` khi chạy thực tế `python run_pipeline.py --from-step qa --to-step viz --dry-run`**:
+     - *Input CLI:* `from_step = "qa"`, `to_step = "viz"`, `allow_api = False`, `dry_run = True`.
+     - *Xử lý:* Qua toàn bộ 5 check L64-L73 -> `chosen = ("qa", "baseline", "llm", "evaluate", "kpi", "viz")`. Tại L125, do `not opts.allow_api` đúng nên `mapping["llm"]` tự động chèn cờ `--skip-llm`.
+     - *Output console thực tế:* In `Pipeline: qa -> baseline -> llm -> evaluate -> kpi -> viz`, sau đó in tuần tự 6 lệnh `=== QA ===` tới `=== VIZ ===`, trong đó bước LLM có lệnh `... src\llm.py --config ...\configs\porto.yaml --skip-llm`, và không thực thi bất kỳ subprocess nào.
+
+- **Dry-run Mô phỏng Cơ chế Dual-Resolution trong `find_assignment_file` `(giả định)`**:
   - *Giả định*: Trong thư mục `configs/assignments/` có 2 tệp: `porto_listings.csv` và `group_listings.csv`.
   - *Thực thi*:
     1. Ưu tiên 1a: Kiểm tra khóa `listings_file` trong YAML: `configs/assignments/porto_listings.csv` -> Có tồn tại -> Trả về ngay `porto_listings.csv`.

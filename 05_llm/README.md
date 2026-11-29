@@ -170,6 +170,25 @@ Vai trò: Xây dựng lớp Pydantic động tại thời gian chạy (runtime),
   2. `"moi khia canh chi thuoc mot danh sach, theo y chinh cua danh gia"` -> Ngăn chặn việc một khía cạnh vừa bị xếp vào khen vừa bị xếp vào chê một cách tùy tiện.
   3. `"sentiment la 'mixed' khi danh gia co ca phan khen va phan che, la 'positive' khi chi co khen, la 'negative' khi chi co che"` -> Hướng dẫn phân loại rõ ràng cho trường hợp review phức hợp.
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Input (`configs/porto.yaml` mục `llm.aspects`)**:
+  `aspects = ["location", "cleanliness", "host", "value", "amenities", "noise", "safety"]`
+- **Xử lý**: `active_schema = get_review_info_schema(aspects)` tạo `AspectType = Literal[tuple(aspects)]` và sinh `DynamicReviewInfo.model_json_schema()`.
+- **Output JSON Schema gửi vào `response_format["schema"]` của Gemini**:
+  ```json
+  {
+    "title": "DynamicReviewInfo",
+    "type": "object",
+    "required": ["sentiment", "language"],
+    "properties": {
+      "sentiment": {"type": "string", "enum": ["positive", "mixed", "negative"]},
+      "aspects_positive": {"type": "array", "items": {"type": "string", "enum": ["location", "cleanliness", "host", "value", "amenities", "noise", "safety"]}},
+      "aspects_negative": {"type": "array", "items": {"type": "string", "enum": ["location", "cleanliness", "host", "value", "amenities", "noise", "safety"]}},
+      "language": {"type": "string"}
+    }
+  }
+  ```
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao phải dùng `tuple(aspect_list)` trong `Literal[tuple(aspect_list)]` mà không dùng danh sách `list`?
   - *Đáp án*: Kiểu `Literal[...]` trong thư viện typing chỉ chấp nhận kiểu dữ liệu bất biến (hashable / immutable). `list` là mutable nên truyền vào sẽ bị lỗi `TypeError`, bắt buộc phải ép sang `tuple`.
@@ -300,6 +319,28 @@ Vai trò: Kiểm tra bộ nhớ đệm (cache hit/miss), thực hiện tối đa
 | L109 | `try:` | Bắt đầu khối kiểm định dữ liệu JSON. | Ngăn chặn lỗi crash nếu JSON bị sai cấu trúc. |
 | L110 | `return target_schema.model_validate_json(cache[khoa_cache])` | Parse và ép chuỗi JSON vào lớp Pydantic, trả về đối tượng hợp lệ. | Chuyển đổi JSON thành Object Python có các thuộc tính như `.sentiment`, `.aspects_positive`. |
 | L111-L112 | `except ValidationError: return None` | Nếu dữ liệu trả về không khớp với schema Pydantic, bỏ qua và trả về `None`. | Bảo vệ hệ thống không bị nạp dữ liệu rác vào bảng kết quả cuối cùng. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Lấy 2 dòng thật từ `data/processed/2026-06-23/reviews.csv` + `data/processed/llm_cache.jsonl` (1.000 entries) và 1 trường hợp biên `(giả định)`:
+
+1. **Mẫu thật 1 (`positive`, `listing_id=1306890`, `review_id=10297635`)**:
+   - *Input `comments`*: `"Absolutely beautiful apartment right in the center of Porto! Lovely and clean and recently renovated: the perfect place to stay! I'd highly recommend it."`
+   - *Tra cứu `doc_cache` với `khoa_cache = "gemini-3.5-flash-lite|Absolutely beautiful apartment..."` -> Cache Hit, giá trị `output` nguyên văn trong `llm_cache.jsonl`*:
+     `{"sentiment": "positive", "aspects_positive": ["location", "cleanliness", "amenities"], "aspects_negative": [], "language": "en"}`
+   - *Validate (`DynamicReviewInfo.model_validate_json`)* -> hợp lệ -> dòng trong `llm_results.csv`:
+     `1306890, 10297635, ..., positive, "location; cleanliness; amenities", "", en`
+
+2. **Mẫu thật 2 (`mixed`, `listing_id=13694428`, `review_id=98163780`)**:
+   - *Input `comments`*: `"Room was extremely clean. However, traffic noise was significant and it was pretty far from the metro station. If that doesn't bother you and the price is right, I would recommend it!"`
+   - *Entry nguyên văn trong `llm_cache.jsonl`*:
+     `{"key": "gemini-3.5-flash-lite|Room was extremely clean. However, traffic noise was significant and it was pretty far from the metro station. If that doesn't bother you and the price is right, I would recommend it!", "output": "{"sentiment": "mixed", "aspects_positive": ["cleanliness", "value"], "aspects_negative": ["noise", "location"], "language": "en"}"}`
+   - *Output trong `llm_results.csv`*:
+     `13694428, 98163780, ..., mixed, "cleanliness; value", "noise; location", en`
+   *(Ghi chú đối chứng: cùng câu này `baseline.py` bị chấm nhầm mệnh đề `However...` thành `positive` và xếp `noise; location` vào `aspects_positive` vì từ `"significant"`/`"pretty"`, còn LLM nhận diện đúng `mixed` và tách đúng 2 khía cạnh khen / 2 khía cạnh chê).*
+
+3. **Trường hợp biên `(giả định)`**:
+   - *Input rỗng / dấu chấm (`text_str = "."`)*: nhánh `L183-185` bỏ qua `trich_xuat`, không gọi API và không ghi cache, gán thẳng `(lid, rid, ".", "mixed", "", "", "und")`.
+   - *Lỗi HTTP `429` khi gọi API*: `getattr(loi, "status_code", None) == 429` ở `L98-99` ném ngay `HetHanMuc` không ngủ backoff, vòng `main()` bắt lỗi `break` và vẫn lưu toàn bộ các dòng đã hoàn tất trước đó ra `llm_results.csv`.
 
 ### Ví dụ Dry-run Mini (giả định) (Trước -> Sau)
 Giả sử tập dữ liệu có 2 dòng cần trích xuất thông qua `trich_xuat`:
@@ -468,6 +509,15 @@ Vai trò: Điều phối toàn bộ quy trình đọc tham số dòng lệnh, n�
 | L204 | `kq.to_csv(out_csv, index=False)` | Ghi toàn bộ bảng kết quả (1.000 dòng, 7 cột; thực tế `positive=837, mixed=161, negative=2, en=1000`) ra tệp CSV mà không có cột index. | Lưu tệp kết quả cuối cùng xuống ổ đĩa. |
 | L205 | `print(f"Hop le: {len(kq)} / {len(df)} -> {out_csv}")` | In báo cáo số dòng hợp lệ trên tổng số dòng cần xử lý và đường dẫn tệp xuất. | Báo cáo tiến độ cho người dùng hoặc pipeline. |
 | L208-L209 | `if __name__ == "__main__": main()` | Điểm vào tiêu chuẩn khi chạy trực tiếp tệp script. | Ngăn ngừa chạy mã tự động khi tệp bị import bởi module khác. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Input 1 (`configs/assignments/porto_reviews.csv`, 5.000 dòng)**:
+  - Dòng `(review_id=941771, listing_id=264087, Mẫu LLM=NaN, Nhãn tay=NaN)` -> bị loại.
+  - Dòng `(review_id=9135962, listing_id=1284759, Mẫu LLM='x', Nhãn tay='x')` và `(4973114, 1179009, 'x', NaN)` -> được giữ lại.
+  - Tổng cộng `chon` có đúng **`1.000` dòng** có `Mẫu LLM == 'x'` (4.000 dòng `NaN` bị bỏ).
+- **Xử lý**: `chon[["listing_id", "review_id"]].merge(rv, ...)` lấy `comments` từ `2026-06-23/reviews.csv`, tra `LLM_CACHE` (1.000 key) hoặc gọi API, ghép `aspects_*` bằng `"; "`.
+- **Output (`data/processed/llm_results.csv`, 1.000 dòng x 7 cột)**:
+  `Hop le: 1000 / 1000 -> .../data/processed/llm_results.csv`; phân bố thực tế: `positive = 837`, `mixed = 161`, `negative = 2`; `language = {'en': 1000}`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao ở L181 lại sử dụng `zip(df[...], df[...], df[...])` thay vì dùng `df.iterrows()`?

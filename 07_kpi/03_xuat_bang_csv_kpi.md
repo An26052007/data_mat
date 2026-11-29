@@ -101,6 +101,31 @@ Dưới đây là ví dụ mô phỏng quá trình sinh dòng khía cạnh của
 | `"2026-06-23"` | `"A01"` | `"location"` | `1` | `50.00` | `0` | `0.00` |
 | `"2026-06-23"` | `"A01"` | `"noise"` | `0` | `0.00` | `1` | `50.00` |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+**Input thật (3 review `mixed` có lời chê thuộc vùng `A06` trong `data/processed/llm_results.csv`):**
+
+| `review_id` | `listing_id` | `sentiment` | `praised_aspects` (sau parse) | `criticized_aspects` (sau parse) |
+|---|---|---|---|---|
+| `"98163780"` | `"13694428"` | `"mixed"` | `["cleanliness", "value"]` | `["noise", "location"]` |
+| `"106624182"` | `"13694428"` | `"mixed"` | `["host", "cleanliness", "amenities"]` | `["noise", "location"]` |
+| `"516310349"` | `"29035190"` | `"mixed"` | `["host", "cleanliness", "location", "amenities"]` | `["location"]` |
+
+**Xử lý & Đối chiếu Output thật trong `data/processed/kpi_llm_aspects_by_area.csv` (toàn bộ `41` review của `A06`):**
+Khi chạy `generate_aspect_rows("2026-06-23", "A06", llm_sub)` với `total_classified = 41`, vòng lặp `STANDARD_ASPECTS` (`L511-L531`) sinh đúng 7 dòng khớp với `kpi_llm_aspects_by_area.csv`:
+
+| `aspect` | `praised_count` | `praised_rate_pct` | `criticized_count` | `criticized_rate_pct` |
+|---|---|---|---|---|
+| `cleanliness` | `18` | `43.90` | `1` | `2.44` |
+| `location` | `28` | `68.29` | `3` | `7.32` |
+| `noise` | `3` | `7.32` | `2` | `4.88` |
+| `host` | `30` | `73.17` | `0` | `0.00` |
+| `amenities` | `29` | `70.73` | `1` | `2.44` |
+| `value` | `7` | `17.07` | `0` | `0.00` |
+| `safety` | `0` | `0.00` | `0` | `0.00` |
+
+*(Ghi chú: 3 review trích ở trên đóng góp toàn bộ 3 lượt chê `location` và 2 lượt chê `noise` của vùng `A06`; lưu ý cộng tỷ lệ khen vượt 100% vì 1 review khen nhiều khía cạnh).*
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Trong một bài đánh giá, tổng tỷ lệ `praised_rate_pct` và `criticized_rate_pct` của 7 khía cạnh cộng lại có bắt buộc phải bằng 100% không?
 - **Đáp án chốt:** Tuyệt đối không! Đây là bài toán phân loại đa nhãn (Multi-label classification), không phải phân loại loại trừ lẫn nhau (Mutually exclusive). Một bài đánh giá có thể đồng thời khen nhiều khía cạnh (vừa sạch vừa gần trung tâm) hoặc không nhắc đến khía cạnh nào cả, do đó tổng các tỷ lệ không bao giờ bằng 100%.
@@ -182,6 +207,29 @@ Dưới đây là ví dụ mô phỏng quá trình sinh dòng khía cạnh của
 | `L557` | Đếm số lượng căn hộ có tỷ lệ mở bán < 20% trong tháng: `low_avail_cnt = int((m_rates < 0.20).sum())`. | Biến nguyên `low_avail_cnt`. | Nhận diện số lượng căn hộ bị đóng lịch hoặc kín khách trong tháng đó. |
 | `L559-L567` | Tạo từ điển gồm 7 trường thông tin: `snapshot_date`, `analysis_area`, `year_month`, `total_calendar_days`, `available_days`, `calendar_available_rate_pct`, `low_availability_listing_count` và đưa vào danh sách `rows`. | Thêm 1 bản ghi tháng vào danh sách `rows`. | Định dạng đúng chuẩn lược đồ dữ liệu Bảng 4. |
 | `L568` | Trả về danh sách các hàng dữ liệu `rows`. | Trả về kết quả cho hàm điều phối. | Cung cấp dữ liệu vẽ biểu đồ đường xu hướng thời gian (fig09) cho module trực quan hóa. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+Xét tháng biên **`2027-07`** tại snapshot **`2026-06-23`** cho toàn mẫu **`ALL_PORTO`** (đọc từ `data/processed/2026-06-23/calendar.csv`):
+
+**Input thật (trích 5 dòng đầu trong tổng số 30 dòng có `year_month == "2027-07"`):**
+
+| `listing_id` | `date` | `available` | `is_avail` (`L549`) | `analysis_area` |
+|---|---|---|---|---|
+| `"6116557"` | `"2027-07-01"` | `"t"` | `1` | `"A06"` |
+| `"14073819"` | `"2027-07-01"` | `"f"` | `0` | `"A07"` |
+| `"15232934"` | `"2027-07-01"` | `"f"` | `0` | `"A03"` |
+| `"23041014"` | `"2027-07-01"` | `"f"` | `0` | `"A03"` |
+| `"23769711"` | `"2027-07-01"` | `"f"` | `0` | `"A06"` |
+
+**Xử lý trong `generate_monthly_trend_rows` (`L551-L567`) cho nhóm `ym = "2027-07"`:**
+1. `total_days = len(ym_df) = 30` dòng (chỉ có 30/1.000 căn có lịch bước sang ngày `2027-07-01`).
+2. `avail_cnt = ym_df["is_avail"].sum() = 6` ngày mở bán (`"t"`), 24 ngày đóng (`"f"`).
+3. `avail_rate = round(6 / 30 * 100, 2) = 20.00%`.
+4. `m_rates = ym_df.groupby("listing_id")["is_avail"].mean()`: trong 30 listing duy nhất, có 6 listing đạt `1.0` (`>= 0.20`) và **24 listing đạt `0.0` (`< 0.20`)** -> `low_avail_cnt = 24`.
+
+**Output thật trong `data/processed/kpi_calendar_monthly_trend.csv`:**
+`2026-06-23, ALL_PORTO, 2027-07, 30, 6, 20.0, 24` (đây chính là điểm cuối bên phải bị đánh dấu `"Tháng biên*"` trên biểu đồ `fig09_calendar_monthly.png`).
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi xoáy:** Tại sao ở dòng `L545` bắt buộc phải có lệnh `.copy()` sau khi lọc điều kiện `cal_sub[...]`?

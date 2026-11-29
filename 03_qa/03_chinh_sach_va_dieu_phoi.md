@@ -86,6 +86,21 @@ Tài liệu này mổ xẻ chi tiết từ dòng 331 đến dòng 490 trong `src
     - Dòng 2: `price` giữ nguyên `150.0`; `minimum_nights = 2`, `maximum_nights = 10` giữ nguyên; `review_scores_rating` được gán thành `NaN`.
   - *Kết quả nghiệp vụ*: Cả 2 căn hộ vẫn còn nguyên vẹn trong tập mẫu 1.000 căn hộ của Porto, chỉ những trường dữ liệu vi phạm mới bị xóa giá trị (set NaN), bảo tồn tối đa kích thước tập mẫu nghiệp vụ.
 
+- **Mẫu chạy thử trên dữ liệu thật (3 dòng `listings` + 2 dòng `calendar` + 2 dòng `reviews` từ `data/raw/` -> `data/processed/`)**:
+  - **Nhóm `listings` (`2026-06-23`, lọc 3 dòng mẫu thật):**
+
+| `id` thật | Đầu vào thô (`price`, `min/max_nights`, `rating`, `availability_365`) | Cờ vi phạm đầu vào | Kết quả sau `apply_qa_policy` (`L334-L343`) |
+|---|---|---|---|
+| `1368894140019715095` | `price="$42.73"`, `3/150`, `rating=NaN`, `avail=364` | Toàn `False` | Giữ dòng; `numeric_price=42.73`, `price="$42.73"`, `rating=NaN` |
+| `35304928` | `price=NaN`, `1/1125`, `rating=4.7`, `avail=340` | `missing_price=True` | **Không xóa dòng**; `price=NaN`, `numeric_price=NaN`, giữ nguyên `rating=4.7`, `avail=340.0` |
+| `45270999` | `price="$530.00"`, `1/365`, `rating=4.95`, `avail=218` | `price_outlier=True` | **Không xóa và không set NaN**; `price="$530.00"`, `numeric_price=530.0` |
+
+  - **Nhóm `calendar` (2 dòng thật từ `2025-09-21` và `2026-06-23`, `L344-L352`):**
+    - `2025-09-21` (`listing_id='7081211', date='2025-09-21', available='f', price=NaN`): `missing_calendar_price=True` -> giữ dòng, cột `price` đặt `NaN`, `available` chuẩn hóa `'f'`, `date='2025-09-21'`.
+    - `2026-06-23` (`listing_id='105347', date='2026-06-25', available='f'`, không có cột `price`): nhánh `if "price" in result.columns:` là `False` -> bỏ qua bước gán giá, giữ nguyên dòng và `date='2026-06-25'`.
+  - **Nhóm `reviews` (2 dòng thật từ `2026-06-23`, `L353-L356`):**
+    - `id='8103561'` (`listing_id='1657483', date='2013-10-15'`) và `id='977456428494521626'` (`listing_id='105347', date='2023-09-10'`): `clean_comment` xóa các thẻ `<br/>` thành `" "`, giữ nguyên đủ 5.000 dòng (0 exact duplicate bị xóa).
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao hệ thống không xóa bỏ dòng căn hộ khi `price <= 0` mà chỉ set `price = NaN`?
     *Đáp án*: Vì nếu xóa cả dòng căn hộ, số lượng căn hộ mẫu của Porto sẽ bị sụt giảm (không còn đủ 1.000 căn hộ được phân công). Hơn nữa, căn hộ đó vẫn có thể có dữ liệu hợp lệ về số lượng phòng trống (availability) hoặc vị trí địa lý để tính các KPI khác.
@@ -130,6 +145,17 @@ Tài liệu này mổ xẻ chi tiết từ dòng 331 đến dòng 490 trong `src
 | L374-L375 | Kiểm tra nhánh: `if dataset == "reviews":`: đếm tổng số dòng nhận xét: `len(frame)`. | Trả về chỉ số `"review_rows"`. | Theo dõi sự hao hụt số lượng review nếu có xóa bản ghi trùng lặp. |
 | L376 | `raise ValueError(dataset)` | Báo lỗi nếu truyền tên dataset không xác định. | Ngăn chặn lỗi gõ sai tên. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`reports/qa_report.csv` dòng `__overall_kpi_impact__`)**:
+
+| Snapshot | Dataset | `kpi_name` | `kpi_before` (Raw) | `kpi_after` (Cleaned) | `kpi_delta` |
+|---|---|---|---:|---:|---:|
+| `2025-12-25` | `listings` | `median_price_eur` | `NaN` | `NaN` | `NaN` (trống 1000/1000 giá) |
+| `2026-06-23` | `listings` | `unique_listings` | `1000.0` | `1000.0` | `0.0` |
+| `2026-06-23` | `listings` | `median_price_eur` | `118.41499999999999` | `118.41499999999999` | `0.0` |
+| `2026-06-23` | `listings` | `high_rating_share_pct` | `88.51282051282051` | `88.51282051282051` | `0.0` |
+| `2026-06-23` | `calendar` | `available_days_share_pct` | `68.36684931506849` | `68.36684931506849` | `0.0` |
+| `2026-06-23` | `reviews` | `review_rows` | `5000.0` | `5000.0` | `0.0` |
+
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Mục đích của việc so sánh `kpis` trước và sau QA là gì?
     *Đáp án*: Giúp chuyên viên kiểm toán dữ liệu đo lường được sự thay đổi (delta = after - before): ví dụ sau khi xóa giá <= 0 thì giá trung vị tăng lên bao nhiêu, tỷ lệ phòng đánh giá cao bị lệch bao nhiêu phần trăm, qua đó chứng minh tính hợp lý của quy tắc làm sạch.
@@ -166,6 +192,10 @@ Tài liệu này mổ xẻ chi tiết từ dòng 331 đến dòng 490 trong `src
 | L382 | `affected = flags[rule].sum()` | Biến số nguyên `affected` đếm số lượng dòng bị đánh cờ `True` cho quy tắc đó. | Tổng hợp số dòng vi phạm trên cả cột. |
 | L383-L387 | Thêm từ điển dòng vào `rows` gồm đúng **13 cột**: `snapshot_date`, `dataset`, `rule`, `condition`, `reason`, `action`, `affected_rows`, `affected_rows_pct`, `total_rows`, `kpi_name`, `kpi_before`, `kpi_after`, `kpi_delta` (4 cột KPI để rỗng/`nan` cho dòng rule thường). | Danh sách `rows` được bổ sung dòng thống kê mới. | Tạo bảng tổng hợp có cấu trúc chuẩn 13 cột để xuất báo cáo CSV `reports/qa_report.csv`. |
 | L389 | `return pd.DataFrame(rows)` | Trả về DataFrame tổng hợp báo cáo kiểm toán cho snapshot và dataset đó. | Kết thúc hàm. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`2026-06-23`, `listings`, `total = 1000`)**:
+  - Với quy tắc `missing_price`: `flags["missing_price"].sum() = 20` -> `affected_rows = 20`, `affected_rows_pct = round(20 / 1000 * 100, 2) = 2.0`, `total_rows = 1000`.
+  - Với quy tắc `price_outlier`: `flags["price_outlier"].sum() = 77` -> `affected_rows = 77`, `affected_rows_pct = 7.7`, `total_rows = 1000` (khớp nguyên văn dòng 106 và 109 của `reports/qa_report.csv`).
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi*: Biểu thức `round(affected / total * 100, 2) if total else 0.0` giải quyết trường hợp biến cố nào?
@@ -303,6 +333,16 @@ Tài liệu này mổ xẻ chi tiết từ dòng 331 đến dòng 490 trong `src
 | L478-L481 | Nếu là reviews: gắn tiếp các cột cờ xuyên snapshot vào `cleaned`. | Bảng reviews có thêm `flag_repeated_review_id_cross_snapshot`. | Cung cấp dấu vết phân tích xuyên mốc cho các bước sau. |
 | L483-L485 | Tạo thư mục `data/processed/{snapshot}` và lưu tệp CSV đã làm sạch bằng `.to_csv(..., index=False)`. | 3 tệp CSV sạch được ghi xuống ổ đĩa cho mỗi snapshot. | Cung cấp nguồn dữ liệu sạch nhất quán duy nhất cho toàn bộ pipeline. |
 | L487-L490 | Gộp toàn bộ `reports` thành DataFrame `report`, tạo thư mục cha và ghi ra `reports/qa_report.csv`, trả về `report`. | Tệp báo cáo kiểm toán toàn diện được lưu xuống ổ đĩa. | Hoàn thành 100% tiến trình kiểm soát chất lượng. |
+
+- **Mẫu chạy thử trên dữ liệu thật (Luồng Two-pass trên 2 mốc thật `2025-09-21` và `2026-06-23`)**:
+  1. **Tiền xử lý (`L398`):** `check_cross_snapshots` gom 5.000 `reviews` qua các mốc -> tìm ra `5.000` ID lặp lại (`repeated_review_id_cross_snapshot`) và `0` ID xung đột.
+  2. **Lượt quét 1 (Pass 1, `L404-L421`):**
+     - Tại `2025-09-21`: `listings` bật `missing_price` (`56`) và `price_outlier` (`77`); `calendar` có cột `price` rỗng nên bật `missing_calendar_price` (`365.000` dòng).
+     - Tại `2026-06-23`: `listings` bật `missing_price` (`20`) và `price_outlier` (`77`); `calendar` không có cột `price` nên bật `0` cờ.
+     - Kết thúc Pass 1: `active_rules["listings"] = {"missing_price", "price_outlier"}`, `active_rules["calendar"] = {"missing_calendar_price"}`, `active_cross_rules = {"repeated_review_id_cross_snapshot"}`.
+  3. **Lượt quét 2 (Pass 2, `L424-L485`):**
+     - Tại `2026-06-23/calendar.csv`: dù Pass 1 có 0 vi phạm giá lịch, Pass 2 vẫn gắn cột `flag_missing_calendar_price` (toàn `False`) để khớp schema `8/6` cột với `2025-09-21/calendar.csv`, đồng thời ghi thêm dòng `missing_calendar_price_column` vào `qa_report.csv`.
+     - Xuất đồng bộ 3 file sạch cho mỗi snapshot và gộp `138` dòng thống kê ra `reports/qa_report.csv`.
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao hàm `run_qa` phải thiết kế theo kiến trúc 2 lượt (Two-pass) thay vì làm sạch và ghi tệp ngay ở lượt đầu tiên?

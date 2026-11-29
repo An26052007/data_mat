@@ -111,6 +111,17 @@ Tài liệu giải phẫu chi tiết mã nguồn từ dòng 261 đến dòng 365
 | L309-L312 | Đảo ngược trục Y, set giới hạn hoành độ `(0, limit)`, thêm nhãn trục X (`EUR/đêm`) và nhãn trục Y. | Hoàn thiện hệ trục tọa độ của ô. | Đảm bảo tính thẩm mỹ và chuẩn mực trực quan hóa. |
 | L313-L314 | Gọi `save_figure` lưu ảnh `fig01_1_price_overview.png` kèm chú thích: `n: listing có giá hợp lệ...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Lưu kết quả cuối cùng ra thư mục `figures/`. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Dữ liệu thật tại mốc `2026-06-23` trích từ `kpi_by_area_and_snapshot.csv` (ô trái) và `kpi_by_room_type_and_snapshot.csv` (ô phải):
+
+| Nguồn & Nhóm | `median_price_eur` | `valid_price_count` | Kết quả xử lý tiêu đề & trục (`L272-L290`) |
+|---|---|---|---|
+| `area`: `A02` (cao nhất) | `131.50` | `117` | `(131.50 / 103.00 - 1) * 100 = 27.67%` -> `"A02 cao hơn A08 28%"` |
+| `area`: `A08` (thấp nhất) | `103.00` | `129` | Thanh thấp nhất ô trái, tô màu `CONTRAST` (`#D55E00`) |
+| `room` (`ALL_PORTO`): `Entire home/apt` | `125.00` | `856` | `(1 - 67.50 / 125.00) * 100 = 46.0%` -> `"Giá phòng riêng thấp hơn nguyên căn 46%"` |
+| `room` (`ALL_PORTO`): `Private room` | `67.50` | `124` | Giới hạn trục X chung cho cả 2 ô: `limit = 131.50 * 1.4 = 184.10 EUR/đêm` |
+
 ### Ví dụ Dry-run mini Trước -> Sau (giả định) cho `plot_price_overview`
 
 Giả sử bảng dữ liệu đầu vào cho ô bên phải (loại phòng toàn mẫu ALL_PORTO):
@@ -193,6 +204,18 @@ Trục Y:
 | L323-L326 | Kiểm tra nếu có đủ cả 2 loại phòng: lọc các vùng có đủ giá trị (`dropna()`), kiểm tra điều kiện `Entire home/apt > Private room` trên tất cả các vùng (`.all()`). Nếu đúng, sinh tiêu đề khẳng định: `"Giá trung vị nguyên căn cao hơn phòng riêng tại {len(valid)} vùng có đủ dữ liệu"`. | `title` cập nhật thành câu khẳng định dữ liệu thực tế. | Cung cấp kết luận thống kê chuẩn xác ngay trên tiêu đề biểu đồ. |
 | L327-L328 | Gọi hàm `room_panels` truyền vào các tham số: chỉ số `"median_price_eur"`, tiêu đề `title`, file `"fig01_2_median_price.png"`, chú thích cảnh báo cỡ mẫu `n` nhỏ và `price_only=True`. | Biểu đồ thanh ngang kép được tạo và lưu ra đĩa. | Tái sử dụng bộ khung `room_panels`, giảm thiểu trùng lặp mã nguồn. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Trích 3 vùng đại diện tại `2026-06-23` từ `kpi_by_room_type_and_snapshot.csv` sau bước `pairs.pivot(...)` (`L321`):
+
+| `analysis_area` | `Entire home/apt` (`median_price_eur`, `n`) | `Private room` (`median_price_eur`, `n`) | So sánh `Entire > Private` (`L325`) |
+|---|---|---|---|
+| `A01` | `130.25 EUR` (`n=118`) | `72.50 EUR` (`n=4`, mẫu rất nhỏ) | `True` (`130.25 > 72.50`) |
+| `A02` | `136.50 EUR` (`n=109`) | `93.50 EUR` (`n=8`, mẫu nhỏ) | `True` (`136.50 > 93.50`) |
+| `A08` | `113.00 EUR` (`n=103`) | `62.66 EUR` (`n=26`) | `True` (`113.00 > 62.66`) |
+
+- **Output:** Điều kiện `.all()` đạt trên toàn bộ 8/8 vùng (`A06 Entire` cao nhất `137.00 EUR` quyết định `limit = 137.0 * 1.3 = 178.1`), sinh tiêu đề `"Giá trung vị nguyên căn cao hơn phòng riêng tại 8 vùng có đủ dữ liệu"` và lưu `fig01_2_median_price.png`.
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao trong hàm `plot_median_price` lại phải có bước `pairs.pivot(...)` ở dòng 321 trước khi sinh tiêu đề?
 - **Đáp án:** Bảng dữ liệu ban đầu ở dạng dọc (long format, mỗi loại phòng nằm trên một dòng riêng). Phép `pivot` chuyển bảng về dạng ngang (wide format) với 2 cột riêng biệt là `Entire home/apt` và `Private room`, giúp ta thực hiện phép so sánh vector `valid["Entire home/apt"].gt(valid["Private room"]).all()` trên tất cả các khu vực cùng một lúc một cách cực kỳ nhanh chóng mà không cần dùng vòng lặp `for`.
@@ -248,6 +271,13 @@ Trục Y:
 | L340 | Lấy giá trị tỷ lệ tham chiếu của toàn thành phố: `overall = frame.loc[frame["analysis_area"] == TOTAL, metric]`. | `overall` là Series chứa 1 giá trị tỷ lệ toàn mẫu. | Trích xuất giá trị mốc bình quân để kẻ đường gióng tham chiếu. |
 | L341-L342 | Gọi hàm `rate_bars`: vẽ biểu đồ thanh ngang cho `regions`, mốc tham chiếu `reference=overall.iloc[0]`, `full_scale=True` (0-100%) và kèm cỡ mẫu `count_column="valid_price_count"`. | Các thanh ngang được vẽ hoàn chỉnh kèm nhãn `(n=...)` và đường gióng đứt nét. | Hoàn thiện toàn bộ chi tiết trực quan cho KPI 2. |
 | L343-L344 | Gọi `save_figure` lưu ảnh `fig02_1_low_price_share.png` kèm ghi chú định nghĩa: `Giá ≤ trung vị toàn mẫu cùng loại phòng...` và trả về đường dẫn. | Xuất file ảnh và giải phóng bộ nhớ. | Lưu biểu đồ ra thư mục kết quả. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Input từ `kpi_by_area_and_snapshot.csv` tại mốc `2026-06-23`:
+- **Toàn mẫu (`ALL_PORTO`):** `low_price_listing_share_pct = 50.51%` (`n=980`) -> vẽ đường gióng đứt nét dọc `reference = 50.51`.
+- **Top vùng cao & thấp trong `regions`:** `A08` = `60.47% (n=129)` (xanh `#0072B2`), `A07` = `58.54% (n=123)` (xám), `A06` = `43.90% (n=123)` (xám), và `A02` = `42.74% (n=117)` (cam `#D55E00`).
+- **Output (`fig02_1_low_price_share.png`):** `comparison_title` xuất `"A08 cao hơn A02 17.73 điểm phần trăm"` (`60.47 - 42.74 = 17.73`), trục X khóa `0-100%` (`full_scale=True`).
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** "Tỷ lệ giá tương đối thấp" trong KPI 2 khác gì so với "Giá rẻ tuyệt đối"?
@@ -307,6 +337,19 @@ Trục Y:
 | L356 | Khởi tạo tiêu đề mặc định: `title = "Tỷ lệ giá tương đối thấp theo khu vực và loại phòng"`. | `title` lưu tiêu đề dự phòng. | Dùng khi dữ liệu thiếu một trong hai loại phòng. |
 | L357-L360 | Kiểm tra nếu có đủ cả 2 loại phòng: tính khoảng cách chênh lệch tuyệt đối `gaps = abs(pairs["Entire home/apt"] - pairs["Private room"])`. Nếu tồn tại duy nhất một vùng có độ chênh lớn nhất, sinh tiêu đề: `"{vùng}: hai loại phòng chênh {max} điểm phần trăm - lớn nhất trong các vùng đủ dữ liệu"`. | `title` cập nhật thành câu phát hiện nghiệp vụ nổi bật nhất. | Chỉ ra ngay lập tức điểm bất thường hoặc sự phân hóa sâu sắc nhất giữa 2 loại phòng. |
 | L361-L364 | Gọi hàm `room_panels` với `price_only=True` và `area_order=order`: truyền chú thích ghi rõ ngưỡng giá tính riêng cho từng loại phòng và trả về đường dẫn ảnh. | Biểu đồ thanh kép được xuất ra `fig02_2_low_price_by_room.png`. | Hoàn tất biểu đồ bổ trợ số 2 đúng tiêu chuẩn nghiệp vụ. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+- **Thứ tự vùng lấy từ `fig02_1` (`L352`):** `order = ["A08", "A07", "A05", "A04", "A03", "A01", "A06", "A02"]`.
+- **Bảng `pairs` sau `pivot` (`L355`) và khoảng chênh tuyệt đối (`L358`) cho 3 vùng có chênh lệch lớn nhất tại `2026-06-23`:**
+
+| `analysis_area` | `Entire home/apt` (%) | `Private room` (%) | Độ chênh tuyệt đối (`điểm phần trăm`) |
+|---|---|---|---|
+| `A02` | `44.95` (`n=109`) | `12.50` (`n=8`) | **`32.45`** (lớn nhất) |
+| `A03` | `46.43` (`n=112`) | `53.85` (`n=13`) | `7.42` |
+| `A01` | `45.76` (`n=118`) | `50.00` (`n=4`) | `4.24` |
+
+- **Output (`fig02_2_low_price_by_room.png`):** Tiêu đề tự động sinh `"A02: hai loại phòng chênh 32.45 điểm phần trăm - lớn nhất trong các vùng đủ dữ liệu"`, trục Y giữ nguyên thứ tự `A08` trên cùng đến `A02` dưới cùng khớp `fig02_1`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao trong hàm `plot_low_price_by_room`, biến `order` ở dòng 352 lại phải lấy từ bảng `area` của fig02_1 mà không tự sắp xếp theo số liệu của bảng `room`?

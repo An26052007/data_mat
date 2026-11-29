@@ -280,14 +280,22 @@ Tài liệu này mổ xẻ chi tiết từ dòng 1 đến dòng 180 của tệp 
 | L132-L135 | Trường hợp chỉ có dấu chấm `.`: tách bằng `.` và kiểm tra `len(parts) > 2`, tức là chuỗi có **từ 2 dấu chấm trở lên** (`>= 2` dấu chấm, ví dụ `1.200.000` tách thành 3 phần). | Xóa bỏ các dấu chấm phân ngàn. | Đảm bảo số lớn có nhiều nhóm ngàn không bị coi là số có nhiều dấu thập phân (cũng lưu ý chuỗi có đúng 1 dấu chấm như `"1.200"` sẽ có `len(parts) == 2` nên được hiểu là `1.2`). |
 | L136-L140 | Gọi `float(cleaned)` trong khối `try/except ValueError`. Gán dấu âm nếu `is_neg` là True. | Trả về số thực float hoặc `float("nan")`. | Chuyển đổi cuối cùng an toàn tuyệt đối, bắt mọi lỗi ngoại lệ còn lại. |
 
-- **Dry-run Minh họa Chuyển đổi Tiền tệ trong `parse_price_value`**:
+- **Dry-run Minh họa Chuyển đổi Tiền tệ trong `parse_price_value` (bao gồm ca giả định)**:
 
 | Dữ liệu gốc đầu vào (`val`) | Quá trình xử lý trong hàm | Giá trị số thực đầu ra (`float`) | Giải thích nghiệp vụ |
 |---|---|---|---|
-| `"1.200,50 EUR"` | Regex bỏ `EUR` -> `"1.200,50"`. Vị trí `,` > vị trí `.` -> Định dạng châu Âu -> Bỏ `.`, đổi `,` thành `.` -> `"1200.50"` | `1200.5` | Giá tiền kiểu Bồ Đào Nha với dấu phẩy thập phân được xử lý chính xác về số thực. |
-| `"\$75.00"` | Regex bỏ `\$` -> `"75.00"`. Chỉ có một dấu chấm thập phân -> giữ nguyên -> `float("75.00")` | `75.0` | Giá tiền kiểu Mỹ với ký hiệu đô-la được làm sạch hoàn toàn. |
-| `"-50,00 €"` | Phát hiện `-` -> `is_neg = True`. Regex bỏ `€` và khoảng trắng -> `"50,00"`. Đổi `,` thành `.` -> `-float("50.00")` | `-50.0` | Nhận diện đúng số âm để phục vụ kiểm tra quy tắc `invalid_price_domain` (giá <= 0). |
-| `"N/A"` | Thuộc danh sách chuỗi trống -> trả về ngay | `NaN` | Phát hiện đúng dữ liệu thiếu để gắn cờ `missing_price`. |
+| `"1.200,50 EUR"` *(giả định)* | Regex bỏ `EUR` -> `"1.200,50"`. Vị trí `,` > vị trí `.` -> Định dạng châu Âu -> Bỏ `.`, đổi `,` thành `.` -> `"1200.50"` | `1200.5` | Giá tiền kiểu Bồ Đào Nha với dấu phẩy thập phân được xử lý chính xác về số thực. |
+| `"\$75.00"` *(giả định)* | Regex bỏ `\$` -> `"75.00"`. Chỉ có một dấu chấm thập phân -> giữ nguyên -> `float("75.00")` | `75.0` | Giá tiền kiểu Mỹ với ký hiệu đô-la được làm sạch hoàn toàn. |
+| `"-50,00 €"` *(giả định)* | Phát hiện `-` -> `is_neg = True`. Regex bỏ `€` và khoảng trắng -> `"50,00"`. Đổi `,` thành `.` -> `-float("50.00")` | `-50.0` | Nhận diện đúng số âm để phục vụ kiểm tra quy tắc `invalid_price_domain` (giá <= 0). |
+| `"N/A"` *(giả định)* | Thuộc danh sách chuỗi trống -> trả về ngay | `NaN` | Phát hiện đúng dữ liệu thiếu để gắn cờ `missing_price`. |
+
+- **Mẫu chạy thử trên dữ liệu thật (Input từ `data/raw/2026-06-23/listings.csv.gz` -> Xử lý -> Output `numeric_price`)**:
+
+| ID thật (`listing_id`) | Giá thô gốc (`price`) | Các bước biến đổi trong `parse_price_value` | Đầu ra `numeric_price` trong `data/processed/2026-06-23/listings.csv` |
+|---|---|---|---|
+| `1368894140019715095` | `"$42.73"` | `re.sub` bỏ `$` -> `"42.73"` -> chỉ có 1 dấu `.` (`len(parts) == 2`) -> `float("42.73")` | `42.73` |
+| `801312275125723038` | `"$1,184.50"` | `re.sub` bỏ `$` -> `"1,184.50"` -> có cả `.` và `,`, `rfind(".") > rfind(",")` -> xóa `,` -> `"1184.50"` | `1184.5` |
+| `35304928` | `NaN` | Kiểm tra `pd.isna(val)` tại L108 là `True` -> trả về ngay `float("nan")` | `NaN` (`flag_missing_price=True`) |
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Nếu một căn hộ có giá `"1,500"` (không có phần thập phân) thì hàm sẽ xử lý thế nào?
@@ -365,6 +373,14 @@ Tài liệu này mổ xẻ chi tiết từ dòng 1 đến dòng 180 của tệp 
 | L157 | Tính độ trải giữa: `iqr = q3 - q1`. | Số thực `iqr`. | Đo độ phân tán của 50% dữ liệu ở trung tâm. |
 | L158 | `return (s > q3 + 1.5 * iqr).fillna(False)` | Trả về Series boolean: `True` nếu là outlier trên, ngược lại `False`. | Tiêu chuẩn thống kê quốc tế của Tukey; `.fillna(False)` tránh để sót NA. |
 
+- **Mẫu chạy thử trên dữ liệu thật (`data/raw/2026-06-23/listings.csv.gz` -> Output `flag_price_outlier`)**:
+  - **Bước 1 (Lọc giá hợp lệ, L154):** Trong 1.000 căn hộ của mốc `2026-06-23`, có 20 căn `NaN` -> `valid` giữ đúng `980` giá trị dương (`len(valid) = 980 >= 4`).
+  - **Bước 2 (Tính hàng rào Tukey thực tế, L156-L157):** `Q1 = 91.0 EUR`, `Q3 = 160.0 EUR`, `IQR = 69.0 EUR`, suy ra ngưỡng trên `Q3 + 1.5 * IQR = 160.0 + 1.5 * 69.0 = 263.5 EUR`.
+  - **Bước 3 (Áp lên 3 dòng mẫu thật, L158):**
+    - `id=1368894140019715095` (`42.73 <= 263.5`) -> `False`.
+    - `id=35304928` (`NaN`) -> `.fillna(False)` -> `False`.
+    - `id=45270999` (`530.0 > 263.5`) -> `True` (cùng 76 căn khác tạo thành `77` dòng `flag_price_outlier=True` trong `qa_report.csv`).
+
 ---
 
 ### 5.4. Hàm `id_key` (L160-L163)
@@ -385,6 +401,15 @@ Tài liệu này mổ xẻ chi tiết từ dòng 1 đến dòng 180 của tệp 
 | L161 | Chuyển sang chuỗi và cắt khoảng trắng: `s = s.astype("string").str.strip()`. | Series kiểu chuỗi string đã cắt khoảng trắng. | Loại bỏ các khoảng trắng vô tình có ở đầu cuối ID. |
 | L162 | Kiểm tra ID hợp lệ bằng regex: `valid = s.str.fullmatch(r"\d+(?:\.0+)?")`. | Series boolean `valid` xác định chuỗi chỉ chứa chữ số (hoặc đuôi `.0`). | Phát hiện các ID bị lỗi định dạng như chứa chữ cái hoặc ký tự lạ. |
 | L163 | Dùng `.where` giữ lại giá trị hợp lệ, xóa đuôi `.0+`, xóa số 0 ở đầu bằng `.lstrip("0")`, nếu rỗng thì thay bằng `"0"`. | Trả về Series chuỗi ID số nguyên chuẩn hóa tuyệt đối. | Khắc phục triệt để lỗi kinh điển của Pandas khi đọc ID số nguyên lớn bị ép thành float (`123456.0`), giúp phép join/merge không bao giờ bị trượt. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`configs/assignments/porto_listings.csv` & `reviews.csv.gz`)**:
+
+| Giá trị đầu vào (`s`) | Nguồn / Tình huống | Kiểm tra `fullmatch(r"\d+(?:\.0+)?")` | Kết quả sau `id_key()` |
+|---|---|---|---|
+| `"1368894140019715095"` | ID 19 chữ số thật trong `2026-06-23/listings.csv.gz` | `True` | `"1368894140019715095"` (bảo toàn 100%, không bị làm tròn float64) |
+| `"977456428494521626"` | `review_id` 18 chữ số thật trong `2026-06-23/reviews.csv.gz` | `True` | `"977456428494521626"` |
+| `"516547191735886534.0"` | ID thật `516547191735886534` *(giả định khi bị đọc kèm `.0`)* | `True` | `"516547191735886534"` (bỏ đuôi `.0`) |
+| `" 00105347 "` | ID thật `105347` *(giả định có khoảng trắng + số 0 đầu)* | `True` | `"105347"` (`.strip()` + `.lstrip("0")`) |
 
 ---
 
@@ -422,6 +447,15 @@ Tài liệu này mổ xẻ chi tiết từ dòng 1 đến dòng 180 của tệp 
 | L175 | `text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)` | Thay thế thẻ xuống dòng HTML `<br>` thành khoảng trắng. | Ngăn ngừa việc hai từ bị dính vào nhau khi bỏ thẻ xuống dòng (ví dụ `dep<br>lam` thành `dep lam`). |
 | L176 | `text = re.sub(r"\s+", " ", text)` | Gom nhiều khoảng trắng liên tiếp thành một dấu cách duy nhất. | Làm sạch và chuẩn hóa văn bản nhận xét trước khi đưa vào mô hình phân tích cảm xúc. |
 | L178 | Trả về `text.strip()`. | Trả về chuỗi văn bản sạch đã cắt khoảng trắng hai đầu. | Hoàn tất quá trình làm sạch văn bản. |
+
+- **Mẫu chạy thử trên dữ liệu thật (`data/raw/2026-06-23/reviews.csv.gz` -> `data/processed/2026-06-23/reviews.csv`)**:
+  - **Dòng mẫu 1 (`review_id = 8103561`, `listing_id = 1657483`, `date = 2013-10-15`):**
+    - *Input thô:* `"My friend and I stayed at this cute apartment in Porto after arriving in Portugal.  The apartment was easy to find and just a few minutes driving off the highway, and very near 2 metro stops.\r<br/>\r<br/>The apartment was clean, bright, well-equipped in the kitchen..."`
+    - *Xử lý:* `html.unescape()` -> regex `<br\s*/?>` thay `\r<br/>\r<br/>` thành `" "` -> regex `\s+` gom đôi dấu cách sau dấu chấm và các `\r` thành một dấu cách `" "` -> `.strip()`.
+    - *Output sạch:* `"My friend and I stayed at this cute apartment in Porto after arriving in Portugal. The apartment was easy to find and just a few minutes driving off the highway, and very near 2 metro stops. The apartment was clean, bright, well-equipped in the kitchen..."`
+  - **Dòng mẫu 2 (`review_id = 977456428494521626`, `listing_id = 105347`, `date = 2023-09-10`):**
+    - *Input thô:* `"Amazing place!<br/>Manuel and family were so lovey and welcoming. <br/>The air b&b house is separate..."`
+    - *Output sạch:* `"Amazing place! Manuel and family were so lovey and welcoming. The air b&b house is separate..."` (khớp nguyên văn cột `comments` trong `data/processed/2026-06-23/reviews.csv`).
 
 - **Bẫy vấn đáp cho người mới**:
   - *Câu hỏi 1*: Tại sao phải xử lý `id_key` mà không để nguyên cột ID từ tệp CSV?

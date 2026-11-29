@@ -186,6 +186,32 @@ Tệp đánh giá hiệu năng: [evaluate.py](../06_evaluate/README.md)
 
 ---
 
+## MẪU CHẠY THỬ TRÊN DỮ LIỆU THẬT (CELL 1: INPUT -> XỬ LÝ -> OUTPUT)
+
+Dưới đây là kết quả truy vết trực tiếp **3 `review_id` thật** có `Nhãn tay == 'x'` trong `configs/assignments/porto_reviews.csv` (100 dòng nhãn tay trên tổng 5.000 dòng) đi qua từng bước của Cell 1:
+
+1. **Đầu vào phân công (`df_target` - `porto_reviews.csv` / tệp 100 mẫu trung gian):**
+   - `review_id = 9135962`, `listing_id = 1284759`, `Mẫu LLM = x`, `Nhãn tay = x` (ID ngắn 7 chữ số).
+   - `review_id = 1012210977869467767`, `listing_id = 44677352`, `Mẫu LLM = x`, `Nhãn tay = x` (ID dài 19 chữ số).
+   - `review_id = 1116587415393686060`, `listing_id = 15232934`, `Mẫu LLM = x`, `Nhãn tay = x` (ID dài 19 chữ số, câu đánh giá có cả khen và chê).
+2. **Bước quét & lọc 4 tệp thô (`Dòng 26-49`):**
+   - `RAW_DIR.rglob("reviews.csv.gz")` sắp xếp đúng thứ tự 4 snapshot: `2025-09-21` -> `2025-12-25` -> `2026-03-26` -> `2026-06-23`.
+   - Cả 3 `review_id` này đều xuất hiện ở cả 4 tệp raw (`3 x 4 = 12` bản ghi trong `extracted_list`):
+     - `9135962`: `date = "2013-12-09"`, `reviewer_name = "Owen"`, `comments = "Terrific apartment in a central location. Very spacious and modern..."`.
+     - `1012210977869467767`: `date = "2023-10-28"`, `reviewer_name = "Juliana"`, `comments = "We had a great stay and Francisco was always very nice, polite and responsive..."`.
+     - `1116587415393686060`: `date = "2024-03-20"`, `reviewer_name = "Helena"`, `comments = "The apartament is very well located in the heaet of historic Porto..."`.
+3. **Bước gộp, khử trùng lặp & merge (`Dòng 56-67`):**
+   - `pd.concat` gộp 12 dòng -> `drop_duplicates(subset=["review_id"], keep="first")` loại bỏ 9 bản ghi trùng ở 3 mốc sau, giữ lại đúng 3 dòng từ mốc sớm nhất `2025-09-21`.
+   - `pd.merge(df_target, df_sub, on="review_id", how="left")` giữ nguyên cột `listing_id`, `Mẫu LLM`, `Nhãn tay` và ghép thêm `date`, `reviewer_name`, `comments`.
+4. **Bước ép chuỗi ID chống lỗi Excel & kết quả sau gán nhãn (`Dòng 68-85` -> `data/samples/nhan_tay.csv`):**
+   - Nếu không ép chuỗi ở `Dòng 71-73`, ID 19 chữ số `1012210977869467767` khi mở bằng Excel sẽ bị biến thành `1.01221E+18` và mất 4 chữ số cuối (`7767` bị làm tròn thành `0000`). Sau `f"{int(x)}"`, giá trị giữ nguyên text `"1012210977869467767"`.
+   - Kết quả đối chiếu trong `data/samples/nhan_tay.csv` (mã hóa `windows-1252`, 100 dòng):
+     - `9135962`: `sentiment = "positive"`, `aspects_positive = "location, amenities, host"`, `aspects_negative = NaN`.
+     - `1012210977869467767`: `sentiment = "positive"`, `aspects_positive = "location, cleanliness, noise, amenities, host"`, `aspects_negative = NaN`.
+     - `1116587415393686060`: `sentiment = "mixed"`, `aspects_positive = "location, cleanliness, noise, amenities"`, `aspects_negative = "amenities"` (chỉ trích cầu thang `stairs`).
+
+---
+
 ## VỊ TRÍ KẾT NỐI VỚI PIPELINE QA, LLM VÀ EVALUATE
 
 Quy trình vận hành của notebook `extract_reviews.ipynb` đóng vai trò bước chuẩn bị Ground Truth độc lập trong kiến trúc tổng thể:

@@ -100,6 +100,19 @@ Vai trò: Tính toán các chỉ số đánh giá cho bài toán trích xuất �
 
 ---
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Chạy `compute_aspect_metrics` trên đúng 3 dòng mẫu thật từ `nhan_tay.csv` / `llm_results.csv` / `baseline_results.csv` (`9135962`, `1115174689691534873`, `1426800546913171768`):
+
+1. **Aspect Positive (tổng 8 nhãn thực: `location` x2, `amenities` x3, `host` x3)**:
+   - **LLM**: đoán trúng đủ `8/8` (`TP=8, FP=0, FN=0`) -> `Micro P = 1.0000`, `Micro R = 1.0000`, **`Micro F1 = 1.0000`**. Do 4/7 khía cạnh còn lại (`cleanliness, value, noise, safety`) có `0` nhãn nên `Macro F1 = 3 / 7 = 0.4286`.
+   - **Baseline**: `9135962` chỉ bắt `location` (sót `amenities, host`); `1115174689691534873` bắt `host`, đoán thừa `location`, sót `amenities`; `1426800546913171768` bắt đủ `3/3` -> **`TP=5, FP=1, FN=3`** -> `Micro P = 5/6 = 0.8333`, `Micro R = 5/8 = 0.6250`, **`Micro F1 = 0.7143`**, `Macro F1 = 0.3000`.
+2. **Aspect Negative (tổng 1 nhãn thực: `amenities` ở dòng `1426800546913171768`)**:
+   - **LLM**: đoán nhầm thành `cleanliness` -> `TP=0, FP=1, FN=1` -> `Micro F1 = 0.0000`, `Macro F1 = 0.0000`.
+   - **Baseline**: bắt đúng `amenities` ở `1426800546913171768`, nhưng đoán nhầm thêm `location` ở `1115174689691534873` -> `TP=1, FP=1, FN=0` -> `Micro P = 0.5000`, `Micro R = 1.0000`, `Micro F1 = 0.6667`, `Macro F1 = 0.1429`.
+3. **Đối chiếu tổng 100 dòng thật trong `reports/ket_qua_evaluate.md`**:
+   - **Aspect Positive**: LLM (`TP=223, FP=74, FN=19`) đạt Micro F1 `0.8275` / Macro F1 `0.7628`; Baseline (`TP=158, FP=37, FN=84`) đạt Micro F1 `0.7231` / Macro F1 `0.6899`.
+   - **Aspect Negative**: LLM (`TP=16, FP=5, FN=6`) đạt Micro F1 `0.7442` / Macro F1 `0.3638`; Baseline (`TP=6, FP=4, FN=16`) đạt Micro F1 `0.3750` / Macro F1 `0.1524`.
+
 ## VÍ DỤ DRY-RUN MINI (GIẢ ĐỊNH) CHO COMPUTE_ASPECT_METRICS (TRƯỚC -> SAU)
 
 Giả sử tập kiểm toán mini gồm 3 dòng đánh giá đối với 2 khía cạnh: `location` và `noise`:

@@ -286,6 +286,27 @@ Tài liệu này giải phẫu toàn bộ luồng điều phối cấp cao nhấ
 | `L761-L765` | Ghi nhật ký thông báo xuất file thành công kèm tên file và số dòng dữ liệu thực tế của từng bảng. | Ghi log `INFO`. | Cung cấp thông tin kiểm tra nhanh số lượng bản ghi được tạo ra. |
 | `L767-L772` | Trả về từ điển chứa cả 4 DataFrame kết quả. | Trả dữ liệu về hàm gọi. | Cho phép kịch bản chính hoặc các module khác tái sử dụng trực tiếp kết quả trong bộ nhớ. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+
+Theo dõi một vòng lặp hoàn chỉnh của `run_kpi_pipeline` trên snapshot **`2026-06-23`**, khu vực **`A02`** (`120` listing) và tính toán inline cho **Bảng 2 (`kpi_by_room_type_and_snapshot.csv`)**:
+
+1. **Bước chuẩn bị cấp toàn cục (`L592-L617`):**
+   - `master_area_map` và `master_room_map` được xây dựng cho `1.000` `listing_id` (`spatial_areas = ["ALL_PORTO", "A01", ..., "A08"]`).
+   - Trên `primary_price_snapshot = "2026-06-23"`, tính `citywide_medians`: `Entire home/apt = 125.00 EUR` (`n=856`), `Private room = 67.50 EUR` (`n=124`).
+   - `load_llm_cache` nạp `1.000` bản ghi từ `llm_results.csv` (khớp 100%).
+2. **Bước tiền tính toán Calendar cho snapshot `2026-06-23` (`L632-L640`):**
+   - Nhóm `365.000` dòng theo `listing_id`: toàn thành phố có `77` căn mở bán `< 20%` vào `low_avail_set` (`77 / 1000 = 7.70%`), `all_cal_listings` chứa `1.000` ID.
+3. **Bước tính inline Bảng 2 cho `area = "A02"` (`L667-L723`):**
+   - Trong `A02` (`active_listings = 120`), chia `sub_l` thành `Entire home/apt` (`112` căn, `93.33%`) và `Private room` (`8` căn, `6.67%`).
+   - **Output thật ghi vào `data/processed/kpi_by_room_type_and_snapshot.csv` (2 dòng `A02` tại `2026-06-23`):**
+
+| `room_type` | `listing_count` | `room_type_share_pct` | `median_price_eur` | `mean_price_eur` | `iqr_price_eur` | `valid_price_count` | `low_price_listing_share_pct` | `calendar_available_rate_pct` | `low_availability_listing_share_pct` | `high_rating_share_pct` | `median_rating_score` | `unrated_listing_share_pct` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `Entire home/apt` | `112` | `93.33` | `136.50` | `158.41` | `71.00` | `109` | `44.95` | `74.89` | `2.68` | `96.26` | `4.78` | `4.46` |
+| `Private room` | `8` | `6.67` | `93.50` | `104.22` | `49.40` | `8` | `12.50` | `85.58` | `0.00` | `71.43` | `4.65` | `12.50` |
+
+*(Ghi chú kiểm chứng: tại `A02` `Private room`, chỉ có `1/8 = 12.50%` phòng có giá `<= 67.50 EUR`, và `0/8 = 0.00%` nằm trong `low_avail_set`; ở các mốc ngoài `2026-06-23`, `valid_price_count` của Bảng 2 nhận `0` theo `L716`).*
+
 ---
 
 ## 2. Hàm `print_summary_report` (`L775-L797`)

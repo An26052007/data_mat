@@ -145,6 +145,22 @@ Vai trò: Tự động phân giải và tìm kiếm tệp danh sách phòng (lis
 | L48 | `return p` | Trả về đường dẫn mặc định nếu tất cả các bước kiểm tra trên không tìm thấy tệp tồn tại. | Đảm bảo hàm luôn trả về một đối tượng `Path` hợp lệ. |
 | L50-L54 | Trả về dictionary chứa 3 đường dẫn cho listings, reviews và areas. | Trả về dict với 3 key: "listings", "reviews", "areas". | Cung cấp đầy đủ bộ dữ liệu đầu vào cho các bước phân tích tiếp theo. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Input từ `configs/porto.yaml` và thư mục `configs/assignments/`**:
+  - `city = "porto"`, `assign_dir = PROJECT_ROOT / "configs/assignments"`.
+  - `assign_cfg = {"directory": "configs/assignments", "listings_file": "configs/assignments/porto_listings.csv", "reviews_file": "configs/assignments/porto_reviews.csv", "areas_file": "configs/assignments/porto_areas.csv"}`.
+- **Xử lý trong `resolve_assignment_files(config, PROJECT_ROOT)`**:
+  - Gọi `find_file("reviews_file", "reviews.csv")`: kiểm tra Mức 1 `PROJECT_ROOT / "configs/assignments/porto_reviews.csv"` -> `p.is_file()` trả `True` -> dừng và trả về ngay (không rơi xuống `group_reviews.csv`). Tương tự cho `porto_listings.csv` và `porto_areas.csv`.
+  - *(Trường hợp dự phòng)*: Nếu xóa `porto_reviews.csv` và xóa khóa trong YAML, hàm dò Mức 2 (`porto_reviews.csv`), Mức 3 (`reviews.csv`), rồi Mức 4 (`group_reviews.csv`).
+- **Output thực tế**:
+  ```python
+  {
+      "listings": Path("<PROJECT_ROOT>/configs/assignments/porto_listings.csv"),
+      "reviews":  Path("<PROJECT_ROOT>/configs/assignments/porto_reviews.csv"),
+      "areas":    Path("<PROJECT_ROOT>/configs/assignments/porto_areas.csv"),
+  }
+  ```
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao cơ chế này gọi là "Phân giải kép" (Dual-Resolution)?
   - *Đáp án*: Vì hệ thống có hai hướng tiếp cận song song: Trường hợp 1 là tìm tệp dữ liệu đã tách riêng cho Porto (`porto_reviews.csv`), trường hợp 2 nếu không có sẽ tìm tệp gốc chung của cả nhóm (`group_reviews.csv`) rồi sau đó dùng mã nguồn để lọc ra Porto.
@@ -189,6 +205,36 @@ Vai trò: Phân loại một đoạn bình luận thành 1 trong 3 nhãn sắc t
 | L65-L66 | `elif has_pos: return "positive"` | Nếu chỉ toàn vế khen (không có vế chê) thì gán nhãn "positive". | Phân loại đánh giá hoàn toàn hài lòng. |
 | L67-L68 | `elif has_neg: return "negative"` | Nếu chỉ toàn vế chê (không có vế khen) thì gán nhãn "negative". | Phân loại đánh giá tiêu cực, không hài lòng. |
 | L69-L70 | `else: return "mixed"` | Trường hợp các vế đều có điểm = 0 (trung tính) hoặc câu rỗng, mặc định gán "mixed". | Đảm bảo hàm luôn trả về giá trị thuộc tập hợp nhãn hợp lệ của hệ thống. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Lấy 3 bình luận thật từ `data/processed/2026-06-23/reviews.csv` qua hàm `predict(text)`:
+
+1. **Mẫu 1 (`positive`, `listing_id=1306890`, `review_id=7077821`)**:
+   - *Input*: `"We had the warmest welcome from Eugenia. The apartment is really nice, perfectly located and not too noisy at all. Thanks a lot for a wonderful stay in Porto!"`
+   - *Tách mệnh đề & VADER compound*:
+     - `"We had the warmest welcome from Eugenia"` -> `+0.6908` (`> 0`)
+     - `"The apartment is really nice"` -> `+0.4754` (`> 0`)
+     - `"perfectly located and not too noisy at all"` -> `+0.6925` (`> 0`)
+     - `"Thanks a lot for a wonderful stay in Porto"` -> `+0.7650` (`> 0`)
+   - *Output*: `has_pos=True, has_neg=False` -> **`"positive"`** (khớp `baseline_results.csv`).
+
+2. **Mẫu 2 (`mixed` có liên từ `but`, `listing_id=9982731`, `review_id=94661670`)**:
+   - *Input*: `"This place did the job nicely. The photos were accurate and the apartment is walking distance from most things we wanted to see. The street was a little noisy at night, but that's to be expected on such a main street I think."`
+   - *Tách mệnh đề (cắt ở dấu `.`, `,`, và `but`) & VADER compound*:
+     - `"This place did the job nicely"` -> `+0.4404` (`> 0`)
+     - `"The photos were accurate and the apartment is walking distance from most things we wanted to see"` -> `0.0000`
+     - `"The street was a little noisy at night"` -> `-0.1045` (`< 0`)
+     - `" that's to be expected on such a main street I think"` -> `0.0000`
+   - *Output*: `has_pos=True, has_neg=True` -> **`"mixed"`** (khớp `baseline_results.csv`).
+
+3. **Mẫu 3 (nhiều mệnh đề có câu trung tính `0.0`, `listing_id=1306890`, `review_id=14012185`)**:
+   - *Input*: `'Very nice place, very central and close to the river and the "must see" places. Cosy and quiet room and very good recommendations from the host. Thank you for the good time!'`
+   - *Tách mệnh đề & VADER compound*:
+     - `"Very nice place"` -> `+0.4754` (`> 0`)
+     - `'very central and close to the river and the "must see" places'` -> `0.0000`
+     - `"Cosy and quiet room and very good recommendations from the host"` -> `+0.4927` (`> 0`)
+     - `"Thank you for the good time"` -> `+0.6597` (`> 0`)
+   - *Output*: `has_pos=True, has_neg=False` -> **`"positive"`** (khớp `baseline_results.csv`).
 
 ### Ví dụ Dry-run Mini (giả định) (Trước -> Sau)
 Giả sử tập dữ liệu có 2 dòng bình luận như sau:
@@ -252,6 +298,15 @@ Vai trò: Quét các mệnh đề trong bình luận, kiểm tra ngưỡng sắc
 | L82 | `if pat.search(p):` | Kiểm tra nếu từ khóa của khía cạnh xuất hiện trong vế câu `p`. | Xác định vế câu này đang nói về khía cạnh nào. |
 | L83 | `(praised if s > 0 else criticized).add(a)` | Nếu điểm `s > 0` thêm khía cạnh vào tập `praised`, ngược lại thêm vào `criticized`. | Gán khía cạnh vào đúng danh sách khen hoặc chê dựa trên sắc thái của vế câu. |
 | L84 | `return sorted(praised), sorted(criticized)` | Chuyển 2 tập hợp thành danh sách được sắp xếp theo thứ tự chữ cái và trả về. | Đảm bảo kết quả nhất quán, dễ so sánh và kiểm thử giữa các lần chạy. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Chạy `extract_aspects(text, DEFAULT_PATTERNS, thr=0.05)` trên đúng 3 mẫu thật ở Phần 3:
+
+| `review_id` | Mệnh đề & Điểm `compound` | Lọc `abs(s) < 0.05` | Khớp Regex `DEFAULT_PATTERNS` | Output trong `baseline_results.csv` |
+|---|---|---|---|---|
+| `7077821` | Vế 1 (`+0.6908`), Vế 2 (`+0.4754`), Vế 3 (`+0.6925`), Vế 4 (`+0.7650`) | Giữ cả 4 vế | Vế 1 khớp `host` (`welcome`); Vế 3 khớp `location` (`located`) và `noise` (`noisy`) | `aspects_positive = "host; location; noise"`, `aspects_negative = ""` |
+| `94661670` | Vế 1 (`+0.4404`), Vế 2 (`0.0000`), Vế 3 (`-0.1045`), Vế 4 (`0.0000`) | Bỏ Vế 2 & Vế 4 (`0.0 < 0.05`); giữ Vế 1 & Vế 3 | Vế 1 khớp `location` (`place`); Vế 2 có `walk` nhưng bị bỏ qua; Vế 3 khớp `noise` (`noisy`, `s < 0`) | `aspects_positive = "location"`, `aspects_negative = "noise"` |
+| `14012185` | Vế 1 (`+0.4754`), Vế 2 (`0.0000`), Vế 3 (`+0.4927`), Vế 4 (`+0.6597`) | **Bỏ Vế 2** (`0.0 < 0.05`) dù chứa `close to` & `places` | Vế 1 khớp `location` (`place`); Vế 3 khớp `noise` (`quiet`) và `host` (`host`) | `aspects_positive = "host; location; noise"`, `aspects_negative = ""` |
 
 ### Ví dụ Dry-run Mini (giả định) (Trước -> Sau)
 Giả sử xét 2 dòng bình luận thực tế:
@@ -386,6 +441,16 @@ Vai trò: Điều phối toàn bộ quy trình đọc tham số dòng lệnh, đ
 | L149 | `df.to_csv(out_csv, index=False, encoding="utf-8")` | Ghi toàn bộ bảng kết quả (5.000 dòng, 6 cột) ra tệp CSV mà không kèm cột chỉ số index. | Lưu kết quả xuống ổ đĩa để module [evaluate.py](../06_evaluate/README.md) sử dụng. |
 | L150 | `print(f"Baseline Done -> {out_csv} ({len(df)} rows)")` | In thông báo hoàn tất và tổng số dòng đã xử lý ra màn hình console. | Báo hiệu cho người vận hành hoặc script pipeline biết tiến trình đã thành công. |
 | L153-L154 | `if __name__ == "__main__": main()` | Điểm khởi đầu tiêu chuẩn khi chạy script trực tiếp từ dòng lệnh. | Ngăn không cho hàm `main()` tự động chạy khi tệp được import bởi tệp khác. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Input 1 (`configs/assignments/porto_reviews.csv`, 5.000 dòng)**:
+  `[(review_id=941771, listing_id=264087, Mẫu LLM=NaN, Nhãn tay=NaN), (7077821, 1306890, NaN, NaN), (94661670, 9982731, NaN, NaN)]` (lấy toàn bộ 5.000 dòng, không lọc `Mẫu LLM`).
+- **Input 2 (`data/processed/2026-06-23/reviews.csv`, chỉ đọc 3 cột `usecols=["listing_id", "id", "comments"]`)**:
+  Đổi `id` -> `review_id`, thực hiện `nhan[["listing_id", "review_id"]].merge(rv, on=["listing_id", "review_id"])` ra đúng `5.000` dòng.
+- **Output (`data/processed/baseline_results.csv`, 5.000 dòng x 6 cột)**:
+  - `1306890, 7077821, "We had the warmest welcome...", positive, "host; location; noise", ""`
+  - `9982731, 94661670, "This place did the job nicely...", mixed, "location", "noise"`
+  - Tổng phân bố thực tế trên 5.000 dòng: `positive = 4.152`, `mixed = 831`, `negative = 17`; log in `Baseline Done -> .../baseline_results.csv (5000 rows)`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao ở L143 lại dùng `usecols=["listing_id", "id", "comments"]` thay vì đọc toàn bộ cột của tệp `reviews.csv`?

@@ -157,6 +157,20 @@ Khối khởi tạo toàn cục của module:
 | L81-L82 | Kiểm tra đồng hạng ở đỉnh hoặc đáy: nếu có nhiều hơn 1 nhóm đạt giá trị cực đại hoặc cực tiểu thì trả về thông báo dải biên độ từ min đến max. | Trả về câu thông báo khoảng giá trị từ min đến max. | Không thể khẳng định đơn phương "A cao nhất" nếu B cũng đạt đúng giá trị đó (đồng hạng đỉnh). |
 | L83-L84 | Tính độ lệch và ghép chuỗi kết luận: `f"{high_name} cao hơn {low_name} {high[metric] - low[metric]:.2f} điểm phần trăm"`, kèm ghi chú nếu tập hợp bị khuyết nhóm. | Trả về tiêu đề chứa số liệu chênh lệch điểm phần trăm. | Trình bày chuẩn xác chênh lệch theo điểm phần trăm (percentage points), không nhầm với phần trăm tương đối (%). |
 
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Lấy 3 dòng vùng phân tích từ `data/processed/kpi_by_area_and_snapshot.csv` tại mốc `2026-06-23` (sau khi đã loại `ALL_PORTO`):
+
+| `analysis_area` | `low_price_listing_share_pct` | `valid_price_count` |
+|---|---|---|
+| `A08` | `60.47` | `129` |
+| `A07` | `58.54` | `123` |
+| `A02` | `42.74` | `117` |
+
+- **Bước 1 (`L73`):** `dropna` và `sort_values("low_price_listing_share_pct", ascending=False)` giữ cả 3 dòng, xếp `A08` lên đầu và `A02` xuống cuối.
+- **Bước 2 (`L76-L81`):** `high = A08 (60.47)`, `low = A02 (42.74)`. Kiểm tra `high != low` và không có đồng hạng ở đỉnh/đáy (`eq().sum() == 1`).
+- **Bước 3 (`L83-L84`):** Tính `60.47 - 42.74 = 17.73`. Chuỗi đầu ra cho tiêu đề `fig02_1`: `"A08 cao hơn A02 17.73 điểm phần trăm"`.
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao khi so sánh hai tỷ lệ phần trăm (ví dụ 60% và 45%), tiêu đề bắt buộc phải dùng cụm từ "điểm phần trăm" mà không được nói là "cao hơn 15%"?
 - **Đáp án:** Chênh lệch giữa hai tỷ lệ phần trăm (60% - 45% = 15) là 15 điểm phần trăm (percentage points). Nếu phát biểu "cao hơn 15%", người nghe sẽ hiểu nhầm là lấy 45% nhân với 1.15 (= 51.75%), gây ra sai lệch bản chất toán học nghiêm trọng trong thống kê.
@@ -237,6 +251,19 @@ Khối khởi tạo toàn cục của module:
 | L111-L113 | Vẽ đường thẳng đứng tham chiếu toàn mẫu nếu có: `ax.axvline(reference, linestyle="--", ...)` kèm chú giải `ax.legend`. | Đường đứt nét màu xám xuất hiện tại mốc `reference`. | Cung cấp ngay điểm tựa trung bình để nhận biết vùng nào cao hơn hoặc thấp hơn toàn thành phố. |
 | L114 | Đảo ngược trục Y bằng `ax.invert_yaxis()`. | Thứ tự trục tung được đảo: nhóm cao nhất nằm ở trên cùng. | Phù hợp với thói quen đọc từ trên xuống dưới, đưa khu vực quan trọng nhất vào tầm mắt trước tiên. |
 | L115-L119 | Thiết lập giới hạn trục X `(0, limit)`, định dạng phần trăm `PercentFormatter(100)`, nhãn trục và tắt lưới trục Y. | Hoàn thiện thẩm mỹ trục tọa độ. | Giữ biểu đồ thanh thoát, tập trung vào độ dài thanh mà không bị rối mắt bởi các đường kẻ ngang. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Đầu vào thực tế từ `kpi_by_area_and_snapshot.csv` tại `2026-06-23` khi `plot_low_price_share` gọi `rate_bars` với `reference = 50.51` (`ALL_PORTO`), `full_scale = True`, `count_column = "valid_price_count"`:
+
+| `analysis_area` (đã sort giảm dần) | `low_price_listing_share_pct` | `valid_price_count` | Màu gán (`L95`) | Nhãn đầu thanh (`L103-L105`) | Vị trí `inside` (`value > 88.0`) |
+|---|---|---|---|---|---|
+| `A08` | `60.47` | `129` | `#0072B2` (`HIGHLIGHT`) | `"60.47% (n=129)"` | `False` (ngoài phải) |
+| `A07` | `58.54` | `123` | `#B8C0C8` (`CONTEXT`) | `"58.54% (n=123)"` | `False` (ngoài phải) |
+| `A02` | `42.74` | `117` | `#D55E00` (`CONTRAST`) | `"42.74% (n=117)"` | `False` (ngoài phải) |
+
+- **Output vẽ hình:** Trục X khóa `0-100%` (`limit = 100`), vẽ đường đứt nét xám `"Toàn mẫu: 50.51%"` tại `x = 50.51`, đảo trục Y để `A08` nằm trên cùng.
+- **Minh họa edge case `(giả định)`:** Nếu một vùng đạt `91.00%` trên `limit = 100`, điều kiện `91.00 > 100 * 0.88 (= 88.0)` trả `True` -> `inside = True`, nhãn dịch vào trong thanh (`x = 90.0`), `ha="right"` và đổi sang chữ trắng.
 
 ### Ví dụ Dry-run mini Trước -> Sau (giả định) cho `rate_bars`
 
@@ -368,6 +395,16 @@ Trục Y (Trên xuống):
 | L169-L171 | Kiểm tra logic nội bộ bảng calendar: `available_days` không được phép lớn hơn `total_calendar_days`. | Ném lỗi nếu số ngày mở bán vượt quá tổng số ngày quan sát. | Bắt lỗi phi logic nghiệp vụ: số ngày phòng trống không thể vượt quá tổng số ngày của tháng đó. |
 | L172-L174 | Kiểm tra dung sai tỷ lệ mở bán: tính `expected = (available_days / total_calendar_days) * 100`, so sánh với cột `calendar_available_rate_pct`. Nếu độ lệch lớn hơn 0.011 thì ném `ValueError`. | Ném lỗi nếu tỷ lệ phần trăm không khớp với tử số chia mẫu số. | Chốt chặt sự ăn khớp giữa các cột trong bảng, chặn đứng lỗi làm tròn quá tay hoặc sai sót logic bên module KPI. |
 | L175 | Trả về từ điển 4 bảng dữ liệu hoàn chỉnh: `return tables`. | Trả về kết quả cho hàm gọi. | Cung cấp nguồn dữ liệu an toàn tuyệt đối cho 12 hàm vẽ biểu đồ phía sau. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Kiểm toán 7 lớp của `load_data()` trên các dòng thật của `kpi_calendar_monthly_trend.csv` và `kpi_by_area_and_snapshot.csv`:
+
+| Bảng CSV & Dòng thật | Giá trị đầu vào trong CSV | Phép kiểm toán trong `load_data` (`L158-L174`) | Kết quả |
+|---|---|---|---|
+| `calendar` (`2026-06-23`, `ALL_PORTO`, `2026-06`) | `total_calendar_days=6572`, `available_days=1987`, `calendar_available_rate_pct=30.23` | `expected = 1987 / 6572 * 100 = 30.234327%`; `abs(30.234327 - 30.23) = 0.004327 <= 0.011` | Đạt chuẩn |
+| `calendar` (`2026-06-23`, `ALL_PORTO`, `2027-07`) | `total_calendar_days=30`, `available_days=6`, `calendar_available_rate_pct=20.0` | `expected = 6 / 30 * 100 = 20.000000%`; `abs(20.0 - 20.0) = 0.0 <= 0.011` | Đạt chuẩn |
+| `area` (`2025-12-25`, `ALL_PORTO`) | `median_price_eur=NaN`, `low_price_listing_share_pct=NaN`, `valid_price_count=0` | Không âm, không vô hạn; ghi `LOGGER.warning` 27 giá trị thiếu cho 3 mốc cũ (`L166-167`), giữ nguyên `NaN` | Đạt chuẩn (không điền 0) |
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi:** Tại sao hàm `load_data` lại chọn mức dung sai là `0.011` điểm phần trăm ở dòng 173 khi kiểm tra cột `calendar_available_rate_pct`?
@@ -579,6 +616,19 @@ Trục Y (Trên xuống):
 | L249-L256 | Thiết lập nhãn trục Y bằng danh sách `areas`, đảo ngược trục Y, set giới hạn `(0, limit)`, thêm nhãn trục X, định dạng `%` nếu cần và thêm chú giải `legend`. | Hoàn thiện hệ trục tọa độ của ô con. | Tạo sự nhất quán, dễ hiểu và chuyên nghiệp cho mỗi biểu đồ thành phần. |
 | L257-L258 | Duyệt qua các ô con dư thừa trên lưới (nếu số ô lưới lớn hơn số snapshot): gọi `ax.set_axis_off()`. | Ẩn các ô trống dư thừa trên lưới. | Tránh để lại các khung ô vuông trắng xóa làm xấu bố cục tổng thể. |
 | L259 | Gọi hàm `save_figure` để xuất file ảnh ra đĩa kèm ghi chú chân trang và trả về đường dẫn file. | Xuất file ảnh và giải phóng bộ nhớ. | Hoàn tất chu trình vẽ và lưu ảnh an toàn. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input CSV -> Xử lý -> Output vẽ hình)
+
+Lấy 2 dòng thật của vùng `A02` tại `2026-06-23` từ `kpi_by_room_type_and_snapshot.csv`:
+
+| `analysis_area` | `room_type` | `median_price_eur` | `valid_price_count` | `low_price_listing_share_pct` |
+|---|---|---|---|---|
+| `A02` | `Entire home/apt` | `136.50` | `109` | `44.95` |
+| `A02` | `Private room` | `93.50` | `8` | `12.50` |
+
+- **Xử lý vị trí thanh (`L229-L232`):** Với 2 loại phòng (`width = 0.4`), tại chỉ mục vùng `i` của `A02`, thanh `Entire home/apt` vẽ tại `y = i - 0.2` (xanh `#0072B2`), thanh `Private room` vẽ tại `y = i + 0.2` (cam `#D55E00`).
+- **Nhãn giá (`fig01_2`, `L238-L241`):** Định dạng `:.1f` kèm cỡ mẫu -> `"136.5 (n=109)"` và `"93.5 (n=8)"`.
+- **Nhãn tỷ lệ (`fig02_2`, `L242-L248`):** Định dạng `:.2f%` -> `"44.95% (n=109)"` và `"12.50% (n=8)"`. Cả hai đều `<= 78` nên `inside = False` (đặt bên phải thanh với chữ `#222222`).
 
 ### Ví dụ Dry-run mini Trước -> Sau (giả định) cho `room_panels`
 

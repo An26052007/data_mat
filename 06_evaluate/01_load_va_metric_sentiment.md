@@ -111,6 +111,16 @@ Vai trò: Chuyển đổi chuỗi khía cạnh từ tệp CSV (các khía cạnh
 | L44 | `val = re.sub(r"[.]+", "", str(val).lower())` | Chuyển thành chữ thường và xóa bỏ toàn bộ các dấu chấm trong chuỗi. | Chuẩn hóa dữ liệu: loại bỏ lỗi gõ dấu chấm như "cleanliness." hoặc "location...". |
 | L45 | `return {p.strip() for p in re.split(r"[,;/]+", val) if p.strip() in target_aspects}` | Tách chuỗi bằng regex các ký tự phân tách `[,;/]+`, cắt khoảng trắng `strip()`, chỉ giữ lại các từ nằm trong `target_aspects`, trả về dạng `set`. | Loại bỏ các từ rác không thuộc 7 khía cạnh và tự động khử trùng lặp bằng tập hợp `set`. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Lấy 2 chuỗi thật từ `data/samples/nhan_tay.csv` đi qua `parse_aspects(val, valid_aspects=aspect_list)`:
+
+1. **Mẫu 1 (`review_id=941965500910688599`, `aspects_positive = "location, host."`)**:
+   - `re.sub(r"[.]+", "", val.lower())` -> `"location, host"` (xóa dấu chấm cuối).
+   - `re.split(r"[,;/]+", ...)` -> `["location", " host"]` -> `strip()` và lọc thuộc 7 khía cạnh -> **`{"host", "location"}`**.
+2. **Mẫu 2 (`review_id=1216623918729492894`, có lỗi chính tả tay của người gán nhãn)**:
+   - `aspects_positive = "host, location, noise, amentities."` -> bỏ dấu chấm, tách chuỗi -> `"amentities"` không nằm trong `target_aspects` (`amenities`) nên bị loại -> **`{"host", "location", "noise"}`**.
+   - `aspects_negative = "amentites."` -> `"amentites"` không hợp lệ -> **`set()`** (tập rỗng).
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao ở L45 lại dùng cú pháp `set comprehension` `{p.strip() for ...}` mà không dùng danh sách `list`?
   - *Đáp án*: Dùng `set` giúp phép so sánh khía cạnh (tìm True Positive bằng phép giao `a in t and a in p`) đạt độ phức tạp O(1), đồng thời tự động loại bỏ trường hợp một khía cạnh bị ghi lặp lại nhiều lần trong cùng một ô.
@@ -164,6 +174,18 @@ Vai trò: Chuyển đổi chuỗi khía cạnh từ tệp CSV (các khía cạnh
 | L64 | `m_llm = df_nhan.merge(df_llm, on=["review_id", "listing_id"], suffixes=("_true", "_pred"))` | Ghép bảng nhãn tay với LLM trên khóa đôi `[review_id, listing_id]`, thêm hậu tố `_true` cho nhãn tay và `_pred` cho LLM. | Tạo bảng đối chiếu Cặp 1 giữa Ground Truth và dự đoán LLM. |
 | L65 | `m_base = df_nhan.merge(df_base, on=["review_id", "listing_id"], suffixes=("_true", "_pred"))` | Ghép bảng nhãn tay với Baseline trên cùng khóa đôi, thêm hậu tố tương tự. | Tạo bảng đối chiếu Cặp 2 giữa Ground Truth và dự đoán Baseline. |
 | L67 | `return m_llm, m_base` | Trả về 2 DataFrame đã được ghép đôi hoàn chỉnh. | Cung cấp dữ liệu đầu vào sẵn sàng cho các hàm tính toán metric. |
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Kiểm chứng `read_csv_safe` với `data/samples/nhan_tay.csv`**:
+  - Trong `nhan_tay.csv` có `23` vị trí byte `0x92` (dấu nháy đơn cong `windows-1252`), ví dụ ngay ở dòng 19 (`review_id=969488089272660424`): chuỗi byte `b"as it\x92s easy to walk"`.
+  - Khi thử `utf-8-sig` và `utf-8`, Python ném `UnicodeDecodeError: 'utf-8' codec can't decode byte 0x92 in position 5574`; vòng lặp chuyển sang **`windows-1252`** và đọc thành công đủ `100` dòng x `6` cột.
+- **Kiểm chứng `load_and_merge_data` trên 3 `review_id` giao nhau thật (`nhan_tay.csv` + `llm_results.csv` + `baseline_results.csv`)**:
+
+| `review_id` | `listing_id` | Nhãn tay (`_true`) | LLM (`_pred` trong `m_llm`) | Baseline (`_pred` trong `m_base`) |
+|---|---|---|---|---|
+| `9135962` | `1284759` | `positive` / `location, amenities, host` / `""` | `positive` / `location; amenities; host` / `""` | `positive` / `location` / `""` |
+| `1115174689691534873` | `21539685` | `positive` / `amenities, host` / `""` | `positive` / `host; amenities` / `""` | `mixed` / `host; location` / `location` |
+| `1426800546913171768` | `26488761` | `mixed` / `location, amenities, host` / `amenities` | `mixed` / `location; amenities; host` / `cleanliness` | `mixed` / `amenities; host; location` / `amenities` |
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao lại cần tham số `suffixes=("_true", "_pred")` trong lệnh merge?
@@ -258,6 +280,20 @@ Vai trò: Tính toán toàn bộ hệ thống chỉ số đánh giá bài toán 
 | L105-L114 | Trả về dictionary chứa toàn bộ các chỉ số: accuracy, macro, per_class và confusion_matrix. | Trả về dict kết quả đầy đủ. | Cung cấp dữ liệu số liệu cho hàm định dạng báo cáo Markdown. |
 
 ---
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+Chạy `compute_sentiment_metrics` trên đúng 3 dòng mẫu thật ở trên (`true = ["positive", "positive", "mixed"]`):
+- **LLM (`pred = ["positive", "positive", "mixed"]`)**:
+  - `cm`: `Positive->Positive = 2`, `Mixed->Mixed = 1`, `Negative = 0` (`support = 0`).
+  - `Accuracy = 3 / 3 = 1.0000`.
+  - Per-class F1: `Positive = 1.0000` (`support=2`), `Mixed = 1.0000` (`support=1`), `Negative = 0.0000` (`support=0`).
+  - `Macro F1 = (1.0000 + 1.0000 + 0.0000) / 3 = 0.6667` (minh họa rõ trần `2/3` khi `negative` vắng mặt).
+- **Baseline (`pred = ["positive", "mixed", "mixed"]`, nhầm `1115174689691534873` thành `mixed`)**:
+  - `cm`: `Positive->Positive = 1`, `Positive->Mixed = 1`, `Mixed->Mixed = 1`.
+  - `Accuracy = 2 / 3 = 0.6667`.
+  - Per-class F1: `Positive = 0.6667` (`P=1.0, R=0.5`), `Mixed = 0.6667` (`P=0.5, R=1.0`), `Negative = 0.0000`.
+  - `Macro F1 = (0.6667 + 0.6667 + 0.0000) / 3 = 0.4444`.
+- **Đối chiếu tổng 100 dòng thật trong `reports/ket_qua_evaluate.md`**: LLM đạt `Accuracy = 0.9400`, `Macro F1 = 0.5958` (`80/84` pos, `14/16` mix, `0` neg); Baseline đạt `Accuracy = 0.8600`, `Macro F1 = 0.4931` (`77/84` pos, `9/16` mix, `0` neg).
 
 ## VÍ DỤ DRY-RUN MINI (GIẢ ĐỊNH) CHO COMPUTE_SENTIMENT_METRICS (TRƯỚC -> SAU)
 

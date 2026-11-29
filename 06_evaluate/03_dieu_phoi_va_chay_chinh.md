@@ -118,6 +118,14 @@ Sau đó ghép toàn bộ các phần thành báo cáo Markdown toàn diện và
 | L274-L275 | `with open(out_md, "w", encoding="utf-8") as f: f.write(full_report)` | Mở tệp báo cáo ở chế độ ghi văn bản với bảng mã `utf-8` và ghi toàn bộ nội dung. | Lưu báo cáo Markdown xuống ổ đĩa để lưu trữ và trình chiếu. |
 | L276 | `print(f"=> Da hoan thanh danh gia va luu ket qua vao: {out_md}")` | In thông báo thành công ra màn hình console. | Thông báo tiến độ cho người dùng hoặc pipeline tổng. |
 
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Input vào `run_evaluation(...)`**:
+  - `nhan_p = data/samples/nhan_tay.csv` (100 dòng), `llm_p = data/processed/llm_results.csv` (1.000 dòng), `base_p = data/processed/baseline_results.csv` (5.000 dòng), `valid_aspects = {"location", "cleanliness", "host", "value", "amenities", "noise", "safety"}`.
+- **Xử lý**:
+  - `load_and_merge_data` thực hiện `INNER JOIN` trên `["review_id", "listing_id"]` thu được `len(m_llm) = 100` và `len(m_base) = 100`.
+  - Chạy lần lượt 6 khối tính toán (`llm_sent`, `llm_pos`, `llm_neg`, `base_sent`, `base_pos`, `base_neg`).
+- **Output thực tế**: Ghi file `reports/ket_qua_evaluate.md` (`89` dòng, `2.607` bytes) và in `=> Da hoan thanh danh gia va luu ket qua vao: .../reports/ket_qua_evaluate.md`.
+
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao ở L266 lại có đoạn mã lệnh `base_neg_pred if "base_neg_pred" in locals() else neg_base`?
   - *Đáp án*: Đây là cơ chế phòng thủ mã nguồn (Defensive Programming). Trong quá trình phát triển hoặc tái cấu trúc mã, nếu lập trình viên có khai báo biến tạm `base_neg_pred` thì hàm sẽ ưu tiên lấy biến đó, còn nếu không thì mặc định sử dụng biến `neg_base` đã được tính toán ở L236 mà không bao giờ bị lỗi `NameError`.
@@ -193,6 +201,14 @@ Vai trò: Đọc tham số dòng lệnh, đọc cấu hình thành phố Porto t
 | L314-L315 | `if __name__ == "__main__": main()` | Điểm vào tiêu chuẩn khi chạy trực tiếp từ terminal. | Ngăn không cho chạy mã tự động khi tệp được import. |
 
 ---
+
+### Mẫu chạy thử trên dữ liệu thật (Input -> Xử lý -> Output)
+- **Trạng thái thư mục `data/samples/` thực tế**: gồm `nhan_tay.csv` (34.639 bytes) và `hand_labeled_reviews.csv` (34.639 bytes, nội dung giống hệt nhau).
+- **Xử lý auto-detect trong `main()` khi không truyền `--ground-truth`**:
+  1. Kiểm tra `data/samples/nhan_tay_porto.csv` -> không tồn tại.
+  2. Kiểm tra `data/samples/porto_nhan_tay.csv` -> không tồn tại.
+  3. Kiểm tra `data/samples/nhan_tay.csv` -> `is_file() == True`, đọc bằng `read_csv_safe()` (bảng mã `windows-1252`), kiểm tra đủ 5 cột `COLS` -> đưa vào `valid_candidates`.
+- **Output**: Chọn `gt_path = data/samples/nhan_tay.csv` (lưu ý `hand_labeled_reviews.csv` không nằm trong danh sách ứng viên tự dò) rồi gọi `run_evaluation(...)`.
 
 ### Bẫy vấn đáp cho người mới
 - **Câu hỏi 1**: Tại sao ở L304 lại kiểm tra `all(c in df_test.columns for c in COLS)`?
